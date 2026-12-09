@@ -62,3 +62,8 @@ $$;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- People who signed up before this trigger existed get a profile too.
+insert into public.profiles (id, email)
+select u.id, coalesce(u.email, '') from auth.users u
+on conflict (id) do nothing;
