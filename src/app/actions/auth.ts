@@ -41,9 +41,9 @@ export async function sendCode(prev: AuthState, formData: FormData): Promise<Aut
       return { step: "email", mode, email, error: "No account uses this email yet. Please sign up first." };
     }
     if (error.status === 429) {
-      return { step: "email", mode, email, error: "We've sent several emails to this address recently. Please check your inbox and spam folder for the latest one, or try again later." };
+      return { step: "email", mode, email, error: "We've sent several codes to this address recently. Please use the latest code in your inbox or spam folder, or try again in a few minutes." };
     }
-    return { step: "email", mode, email, error: "We couldn't send the email. Please try again." };
+    return { step: "email", mode, email, error: "We couldn't send the code. Please try again." };
   }
   return { step: "code", mode, email, sentAt: Date.now() };
 }
