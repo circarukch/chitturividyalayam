@@ -1,14 +1,13 @@
 export type Material = {
   id: string;
-  subject: string;
-  chapter: string;
+  chapter_id: string;
   title: string;
   file_name: string;
   file_size: number;
   created_at: string;
 };
 
-export const MATERIAL_COLUMNS = "id, subject, chapter, title, file_name, file_size, created_at";
+export const MATERIAL_COLUMNS = "id, chapter_id, title, file_name, file_size, created_at";
 
 export function fileIcon(name: string) {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
