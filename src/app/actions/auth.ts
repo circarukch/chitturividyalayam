@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAuthConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -25,9 +26,15 @@ export async function sendCode(prev: AuthState, formData: FormData): Promise<Aut
   if (!isAuthConfigured) return { step: "email", mode, email, error: "Sign-in isn't switched on yet." };
 
   const supabase = await createClient();
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: mode === "signup" },
+    options: {
+      shouldCreateUser: mode === "signup",
+      // Used when the email has a link instead of (or as well as) a code.
+      emailRedirectTo: `${origin}/auth/callback`,
+    },
   });
   if (error) {
     if (mode === "login" && /signups? not allowed|user not found/i.test(error.message)) {

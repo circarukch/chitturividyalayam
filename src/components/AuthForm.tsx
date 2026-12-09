@@ -73,7 +73,11 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
     <div>
       <h2 className="text-2xl font-bold">Check your email</h2>
       <p className="mt-2 text-slate-600">
-        We sent a code to <span className="font-semibold break-all text-slate-900">{sent.email}</span>. Enter it below.
+        We sent an email to <span className="font-semibold break-all text-slate-900">{sent.email}</span>.
+      </p>
+      <p className="mt-2 text-slate-600">
+        Tap the link in it on this device, or enter the code from it below. Check your spam folder if it
+        hasn&apos;t arrived.
       </p>
       <form action={verifyAction} className="mt-6 space-y-4">
         <input type="hidden" name="email" value={sent.email} />
