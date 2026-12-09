@@ -39,8 +39,8 @@ export function AuthForm() {
       <h2 className="text-2xl font-bold">{mode === "signup" ? "Create your account" : "Welcome back"}</h2>
       <p className="mt-2 text-slate-600">
         {mode === "signup"
-          ? "Enter your email and we'll send you a code to confirm it. An admin then approves your account."
-          : "Enter your email and we'll send you a code to log in."}
+          ? "Enter your email and we'll send you a sign-in email. An admin then approves your account."
+          : "Enter your email and we'll send you a sign-in email."}
       </p>
       <form action={sendAction} className="mt-6 space-y-4">
         <input type="hidden" name="mode" value={mode} />
@@ -60,7 +60,7 @@ export function AuthForm() {
           <p role="alert" className="text-sm text-red-700">{sent.error}</p>
         )}
         <button disabled={sending} className={primary}>
-          {sending ? "Sending code…" : "Send code"}
+          {sending ? "Sending…" : "Send sign-in email"}
         </button>
       </form>
     </div>
@@ -76,13 +76,13 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
         We sent an email to <span className="font-semibold break-all text-slate-900">{sent.email}</span>.
       </p>
       <p className="mt-2 text-slate-600">
-        Tap the link in it on this device, or enter the code from it below. Check your spam folder if it
-        hasn&apos;t arrived.
+        Tap the link in it on this device. If the email shows a code instead, enter it below. Check your
+        spam folder if it hasn&apos;t arrived.
       </p>
       <form action={verifyAction} className="mt-6 space-y-4">
         <input type="hidden" name="email" value={sent.email} />
         <label className="block">
-          <span className="mb-1 block text-sm font-medium">Code</span>
+          <span className="mb-1 block text-sm font-medium">Code (if your email has one)</span>
           <input
             name="code"
             inputMode="numeric"
@@ -100,7 +100,7 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
         </button>
       </form>
       <button type="button" onClick={onBack} className="mt-4 w-full text-sm text-brand hover:underline">
-        Use a different email or send a new code
+        Use a different email or send a new email
       </button>
     </div>
   );
