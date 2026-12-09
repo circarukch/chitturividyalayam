@@ -69,6 +69,25 @@ How it works:
 Rough cost: about ₹10 to ₹15 per saved chapter explanation (written once per language),
 and about ₹4 to ₹5 per "simpler" or question answer.
 
+## Switch on tests
+
+Run `supabase/migrations/0003_exams.sql` in the Supabase SQL Editor. Tests use the same
+Claude and Supabase keys as explanations.
+
+How it works:
+
+- From any chapter, a student picks multiple choice (10 questions), written answers
+  (4 short + 2 long) or mixed (6 + 3 + 1). Claude writes a new paper just for them, in
+  their language, avoiding questions they have already had on that chapter.
+- There is no time limit. Answers are saved on the device as they go, so closing the
+  browser loses nothing. Each student can start `EXAM_DAILY_LIMIT` (default 5) tests a day.
+- On submit, multiple choice is marked at once and Claude drafts marks and comments for
+  written answers in the background.
+- Students only see "submitted". Marks, answers and AI comments are shown to staff at
+  **Staff dashboard > Test results**. The correct answers never reach the student's browser.
+
+Rough cost: about ₹8 to ₹12 per paper, plus ₹2 to ₹4 to mark written answers.
+
 ## Deploy (Vercel + GoDaddy)
 
 1. Import this GitHub repo at vercel.com/new. Add the variables from
@@ -87,6 +106,10 @@ and about ₹4 to ₹5 per "simpler" or question answer.
 | `src/lib/supabase/` | Login and database helpers |
 | `src/lib/ai/explain.ts` | The AI teacher's instructions and the Claude API call |
 | `src/app/api/explain/` | Streams explanations; saves them and applies the daily limit |
+| `src/lib/ai/exam.ts` | Writes each student's paper and drafts marks for written answers |
+| `src/app/actions/exam.ts` | Starts and submits tests |
+| `src/app/exam/` | The test page students answer on |
+| `src/app/staff/results/` | Results for staff |
 | `src/components/Explainer.tsx` | Explanation, "explain more simply" and questions on the chapter page |
 | `src/proxy.ts` | Keeps logins fresh; asks for login before opening a chapter or the staff area |
 | `src/app/learn/` | Subject, chapter list and chapter pages |
@@ -96,6 +119,6 @@ and about ₹4 to ₹5 per "simpler" or question answer.
 ## Roadmap
 
 1. **Foundation**: app, logins, Class 8 syllabus, English/Telugu
-2. **Explanations**: step-by-step AI explanations per chapter, grounded in NCERT and uploaded materials (this step)
-3. **Exams**: a different paper for every student, MCQ and written answers, results for staff only
+2. **Explanations**: step-by-step AI explanations per chapter, grounded in NCERT and uploaded materials
+3. **Exams**: a different paper for every student, MCQ and written answers, results for staff only (this step)
 4. **Staff dashboard and launch**: uploads, results, answer review, go live on the domain

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient, getCurrentProfile, isStaff } from "@/lib/supabase/server";
@@ -14,10 +15,10 @@ export default async function StaffPage() {
   }
 
   const supabase = await createClient();
-  const { count } = await supabase
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("role", "student");
+  const [{ count }, { count: tests }] = await Promise.all([
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
+    supabase.from("exam_attempts").select("id", { count: "exact", head: true }).neq("status", "in_progress"),
+  ]);
 
   return (
     <div>
@@ -30,6 +31,11 @@ export default async function StaffPage() {
           <p className="text-sm text-slate-500">{t.students}</p>
           <p className="mt-1 text-3xl font-bold">{count ?? 0}</p>
         </div>
+        <Link href="/staff/results" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-brand hover:shadow-md">
+          <p className="text-sm text-slate-500">{t.results}</p>
+          <p className="mt-1 text-3xl font-bold">{tests ?? 0}</p>
+          <p className="mt-1 text-sm text-brand">{t.allResults} →</p>
+        </Link>
       </div>
     </div>
   );

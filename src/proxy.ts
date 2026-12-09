@@ -2,9 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isAuthConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/config";
 
-// Anyone can browse subjects and chapter lists. Opening a chapter and the staff area need a login.
+// Anyone can browse subjects and chapter lists. Opening a chapter, tests and the staff area need a login.
 function needsLogin(path: string) {
   if (path === "/staff" || path.startsWith("/staff/")) return true;
+  if (path.startsWith("/exam/")) return true;
   return /^\/learn\/[^/]+\/[^/]+/.test(path);
 }
 

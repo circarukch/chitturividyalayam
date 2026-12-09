@@ -35,9 +35,12 @@ export default async function ChapterPage({ params }: PageProps<"/learn/[subject
       </div>
 
       <section className="mt-4 rounded-2xl border border-dashed border-slate-300 p-6">
-        <button disabled className="w-full rounded-full bg-slate-200 px-6 py-3 font-semibold text-slate-500 sm:w-auto">
+        <Link
+          href={`/learn/${subject.slug}/${chapter.slug}/test`}
+          className="block w-full rounded-full bg-accent px-6 py-3 text-center font-semibold text-slate-900 hover:brightness-95 sm:inline-block sm:w-auto"
+        >
           📝 {t.takeTest}
-        </button>
+        </Link>
         <p className="mt-2 text-sm text-slate-500">{t.testSoon}</p>
       </section>
     </article>

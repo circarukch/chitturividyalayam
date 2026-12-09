@@ -1,21 +1,14 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import type { Chapter, Lang, Subject } from "@/data/curriculum";
+import { FALLBACK, MODEL, getClient } from "./client";
 
-export const MODEL = "claude-opus-5-5";
+export { MODEL, isAiConfigured } from "./client";
 
 /** Bump when the prompt changes, so saved explanations are written again. */
 export const PROMPT_VERSION = 1;
 
 export type ExplainMode = "full" | "simpler" | "followup";
-
-export const isAiConfigured = Boolean(process.env.ANTHROPIC_API_KEY);
-
-let client: Anthropic | null = null;
-function getClient() {
-  client ??= new Anthropic();
-  return client;
-}
 
 // Kept identical across requests so it is served from the prompt cache.
 const SYSTEM_PROMPT = `You are a warm, patient teacher at Chitturi Vidyalayam explaining CBSE Class 8 lessons (NCERT syllabus) to students aged about 13. Students may be studying alone on a phone.
@@ -105,9 +98,8 @@ export function streamExplanation(input: ExplainInput) {
     model: MODEL,
     max_tokens: 16000,
     output_config: { effort: input.mode === "full" ? "high" : "medium" },
-    // If the model declines (rare for school topics), the API retries on a recommended fallback model.
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    betas: [...FALLBACK.betas],
+    fallbacks: FALLBACK.fallbacks,
     system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
     messages: buildMessages(input),
   });
