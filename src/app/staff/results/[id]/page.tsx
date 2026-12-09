@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Markdown } from "@/components/Markdown";
+import { ReviewForm } from "@/components/ReviewForm";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getChapter } from "@/data/curriculum";
 import type { Paper, WrittenGrade } from "@/lib/ai/exam";
@@ -99,6 +100,19 @@ export default async function ResultPage({ params }: PageProps<"/staff/results/[
           );
         })}
       </ol>
+
+      {paper.questions.some((q) => q.type !== "mcq") && (
+        <section className="sticky bottom-0 -mx-4 mt-6 border-t border-slate-200 bg-white/95 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+          <ReviewForm
+            attemptId={a.id}
+            items={paper.questions
+              .map((q, i) => ({ q, i }))
+              .filter(({ q }) => q.type !== "mcq")
+              .map(({ q, i }) => ({ index: i, max: q.marks, awarded: grades.get(i)?.awarded ?? null }))}
+            t={{ question: t.question, reviewMarks: t.reviewMarks, reviewSaved: t.reviewSaved, errFailed: t.errFailed }}
+          />
+        </section>
+      )}
     </div>
   );
 }

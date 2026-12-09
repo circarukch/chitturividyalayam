@@ -37,12 +37,12 @@ and the login buttons are hidden.
 
 ### Make someone staff
 
-Every sign-up is a student. To make a teacher staff, sign them up first, then run in
-the SQL Editor:
+Every sign-up is a student. Once there is one admin, they can change anyone's role at
+**Staff dashboard > Users**. To make the first admin, sign up, then run in the SQL Editor:
 
 ```sql
-update public.profiles set role = 'staff'
-where id = (select id from auth.users where email = 'teacher@example.com');
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'you@example.com');
 ```
 
 ## Switch on explanations (Claude AI)
@@ -88,6 +88,19 @@ How it works:
 
 Rough cost: about ₹8 to ₹12 per paper, plus ₹2 to ₹4 to mark written answers.
 
+## Staff tools
+
+Run `supabase/migrations/0004_staff_tools.sql` in the Supabase SQL Editor.
+
+- **Study materials** (`/staff/materials`): upload a PDF or text file, or paste notes, for any
+  chapter. The text is read out of the file (Claude reads scanned pages and PDFs whose
+  Telugu text doesn't extract cleanly), explanations and tests for that chapter follow it,
+  and the chapter's saved explanations are written again. Students see shared materials
+  on the chapter page.
+- **Test results** (`/staff/results`): open a test to see every answer, adjust the AI's draft
+  marks for written answers, and mark it reviewed.
+- **Users** (`/staff/users`): admins make teachers staff or admin.
+
 ## Deploy (Vercel + GoDaddy)
 
 1. Import this GitHub repo at vercel.com/new. Add the variables from
@@ -109,7 +122,9 @@ Rough cost: about ₹8 to ₹12 per paper, plus ₹2 to ₹4 to mark written ans
 | `src/lib/ai/exam.ts` | Writes each student's paper and drafts marks for written answers |
 | `src/app/actions/exam.ts` | Starts and submits tests |
 | `src/app/exam/` | The test page students answer on |
-| `src/app/staff/results/` | Results for staff |
+| `src/app/staff/` | Staff dashboard: results and review, study materials, users |
+| `src/app/actions/staff.ts` | Saves materials, reviewed marks and roles |
+| `src/lib/materials.ts` | Reads the text out of uploaded PDFs |
 | `src/components/Explainer.tsx` | Explanation, "explain more simply" and questions on the chapter page |
 | `src/proxy.ts` | Keeps logins fresh; asks for login before opening a chapter or the staff area |
 | `src/app/learn/` | Subject, chapter list and chapter pages |
@@ -120,5 +135,5 @@ Rough cost: about ₹8 to ₹12 per paper, plus ₹2 to ₹4 to mark written ans
 
 1. **Foundation**: app, logins, Class 8 syllabus, English/Telugu
 2. **Explanations**: step-by-step AI explanations per chapter, grounded in NCERT and uploaded materials
-3. **Exams**: a different paper for every student, MCQ and written answers, results for staff only (this step)
-4. **Staff dashboard and launch**: uploads, results, answer review, go live on the domain
+3. **Exams**: a different paper for every student, MCQ and written answers, results for staff only
+4. **Staff dashboard and launch**: uploads, results, answer review, go live on the domain (this step)

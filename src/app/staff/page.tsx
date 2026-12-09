@@ -36,6 +36,16 @@ export default async function StaffPage() {
           <p className="mt-1 text-3xl font-bold">{tests ?? 0}</p>
           <p className="mt-1 text-sm text-brand">{t.allResults} →</p>
         </Link>
+        <Link href="/staff/materials" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-brand hover:shadow-md">
+          <p className="text-sm text-slate-500">{t.materials}</p>
+          <p className="mt-1 text-3xl" aria-hidden>📚</p>
+          <p className="mt-1 text-sm text-brand">{t.addMaterial} →</p>
+        </Link>
+        <Link href="/staff/users" className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-brand hover:shadow-md">
+          <p className="text-sm text-slate-500">{t.users}</p>
+          <p className="mt-1 text-3xl" aria-hidden>👥</p>
+          <p className="mt-1 text-sm text-brand">{t.roleStaff} / {t.roleAdmin} →</p>
+        </Link>
       </div>
     </div>
   );
