@@ -1,0 +1,74 @@
+# Chitturi Vidyalayam
+
+Learning website for school students: pick a subject and chapter, get a logical
+explanation in English or Telugu, then take a test made just for you.
+
+Phase 1 covers **Class 8, CBSE, NCERT** (Mathematics, Science, Social Science, English).
+It works on phones, tablets, foldables and desktops, in Chrome, Safari, Edge, Firefox
+and Comet, and can be installed to the home screen like an app.
+
+## Tech
+
+- [Next.js](https://nextjs.org) 16 (App Router, TypeScript, Tailwind CSS 4)
+- [Supabase](https://supabase.com) for logins, the database and file storage
+- Hosted on [Vercel](https://vercel.com); domain at GoDaddy
+
+## Run it locally
+
+```bash
+npm install
+cp .env.example .env.local   # optional at first, see below
+npm run dev                  # http://localhost:3000
+```
+
+Without Supabase keys the site still runs: anyone can browse subjects and chapters,
+and the login buttons are hidden.
+
+## Switch on logins (Supabase)
+
+1. Create a free project at supabase.com (region: Mumbai, `ap-south-1`).
+2. Open **SQL Editor**, paste `supabase/migrations/0001_profiles_and_roles.sql`, and run it.
+3. In **Project Settings > API**, copy the project URL and the publishable key into
+   `.env.local` (and into Vercel, below).
+4. In **Authentication > URL Configuration**, set the Site URL to
+   `https://www.chitturividyalayam.com` and add `http://localhost:3000` as a redirect URL.
+5. In **Authentication > Email Templates > Confirm signup**, change the link to
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`.
+
+### Make someone staff
+
+Every sign-up is a student. To make a teacher staff, sign them up first, then run in
+the SQL Editor:
+
+```sql
+update public.profiles set role = 'staff'
+where id = (select id from auth.users where email = 'teacher@example.com');
+```
+
+## Deploy (Vercel + GoDaddy)
+
+1. Import this GitHub repo at vercel.com/new. Add the three variables from
+   `.env.example`, with `NEXT_PUBLIC_SITE_URL=https://www.chitturividyalayam.com`.
+2. In Vercel **Settings > Domains**, add `chitturividyalayam.com` and
+   `www.chitturividyalayam.com`.
+3. In GoDaddy **DNS**, set the records Vercel shows (usually an `A` record for `@`
+   and a `CNAME` for `www`).
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| `src/data/curriculum.ts` | Grades, subjects and chapters (English + Telugu titles) |
+| `src/lib/i18n/` | English and Telugu text for the whole site |
+| `src/lib/supabase/` | Login and database helpers |
+| `src/proxy.ts` | Keeps logins fresh; asks for login before opening a chapter or the staff area |
+| `src/app/learn/` | Subject, chapter list and chapter pages |
+| `src/app/staff/` | Staff dashboard |
+| `supabase/migrations/` | Database setup scripts, run in order |
+
+## Roadmap
+
+1. **Foundation**: app, logins, Class 8 syllabus, English/Telugu (this step)
+2. **Explanations**: step-by-step AI explanations per chapter, grounded in NCERT and uploaded materials
+3. **Exams**: a different paper for every student, MCQ and written answers, results for staff only
+4. **Staff dashboard and launch**: uploads, results, answer review, go live on the domain
