@@ -10,14 +10,14 @@ export const metadata: Metadata = {
   description: "Chitturi Vidyalayam student portal.",
   applicationName: "Chitturi Vidyalayam",
   appleWebApp: { capable: true, title: "Vidyalayam", statusBarStyle: "default" },
-  icons: { icon: "/icons/icon.svg", apple: "/apple-touch-icon.png" },
+  icons: { icon: "/icons/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0f766e",
+  themeColor: "#1e40af",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

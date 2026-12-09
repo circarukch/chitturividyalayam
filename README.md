@@ -47,10 +47,10 @@ update public.profiles set role = 'admin', status = 'approved'
 where email = 'you@example.com';
 ```
 
-## Replace the logo
+## Logo and colours
 
-Put the school's logo at `public/logo.svg` (or a PNG at `public/logo.png`, then change the
-file name in `src/components/BrandPanel.tsx`).
+The school logo is `public/logo.png` (cut out of the original JPG as a circle with a see-through
+background). The site's blue and orange come from the logo and are set in `src/app/globals.css`.
 
 ## Project layout
 
