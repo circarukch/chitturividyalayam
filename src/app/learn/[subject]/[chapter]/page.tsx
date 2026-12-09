@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Explainer } from "@/components/Explainer";
 import { getChapter } from "@/data/curriculum";
 import { getDictionary } from "@/lib/i18n/server";
 
@@ -29,10 +30,9 @@ export default async function ChapterPage({ params }: PageProps<"/learn/[subject
       <h1 className="text-2xl font-bold sm:text-3xl">{chapter.title[lang]}</h1>
       {lang === "te" && <p className="mt-1 text-slate-500" lang="en">{chapter.title.en}</p>}
 
-      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="text-lg font-semibold">💡 {t.explainTitle}</h2>
-        <p className="mt-2 text-slate-600">{t.explainSoon}</p>
-      </section>
+      <div className="mt-6">
+        <Explainer subject={subject.slug} chapter={chapter.slug} lang={lang} t={t} key={lang} />
+      </div>
 
       <section className="mt-4 rounded-2xl border border-dashed border-slate-300 p-6">
         <button disabled className="w-full rounded-full bg-slate-200 px-6 py-3 font-semibold text-slate-500 sm:w-auto">

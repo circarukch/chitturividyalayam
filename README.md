@@ -45,9 +45,33 @@ update public.profiles set role = 'staff'
 where id = (select id from auth.users where email = 'teacher@example.com');
 ```
 
+## Switch on explanations (Claude AI)
+
+1. Run `supabase/migrations/0002_explanations.sql` in the Supabase SQL Editor.
+2. Create a Claude API key at platform.claude.com (Settings > API keys) and add it as
+   `ANTHROPIC_API_KEY`. Set a monthly spend limit there too.
+3. Add the Supabase **secret** key as `SUPABASE_SECRET_KEY` (server only, never shared).
+
+How it works:
+
+- The first time anyone opens a chapter in a language, Claude (`claude-opus-5-5`) writes a
+  full step-by-step explanation, streamed to the screen as it is written. It is then saved
+  and every other student gets it instantly at no extra cost.
+- "Explain more simply" and typed questions are answered fresh for each student. Each
+  student can make `AI_DAILY_LIMIT` (default 20) of these a day.
+- Explanations follow any study material staff add for that chapter. Until the upload
+  screen arrives in step 4, staff can paste text into the `study_materials` table in the
+  Supabase Table Editor (`subject` and `chapter` use the slugs in the URL, such as
+  `science` and `ch-3`).
+- After changing the teaching instructions in `src/lib/ai/explain.ts`, bump
+  `PROMPT_VERSION` so saved explanations are written again.
+
+Rough cost: about ₹10 to ₹15 per saved chapter explanation (written once per language),
+and about ₹4 to ₹5 per "simpler" or question answer.
+
 ## Deploy (Vercel + GoDaddy)
 
-1. Import this GitHub repo at vercel.com/new. Add the three variables from
+1. Import this GitHub repo at vercel.com/new. Add the variables from
    `.env.example`, with `NEXT_PUBLIC_SITE_URL=https://www.chitturividyalayam.com`.
 2. In Vercel **Settings > Domains**, add `chitturividyalayam.com` and
    `www.chitturividyalayam.com`.
@@ -61,6 +85,9 @@ where id = (select id from auth.users where email = 'teacher@example.com');
 | `src/data/curriculum.ts` | Grades, subjects and chapters (English + Telugu titles) |
 | `src/lib/i18n/` | English and Telugu text for the whole site |
 | `src/lib/supabase/` | Login and database helpers |
+| `src/lib/ai/explain.ts` | The AI teacher's instructions and the Claude API call |
+| `src/app/api/explain/` | Streams explanations; saves them and applies the daily limit |
+| `src/components/Explainer.tsx` | Explanation, "explain more simply" and questions on the chapter page |
 | `src/proxy.ts` | Keeps logins fresh; asks for login before opening a chapter or the staff area |
 | `src/app/learn/` | Subject, chapter list and chapter pages |
 | `src/app/staff/` | Staff dashboard |
@@ -68,7 +95,7 @@ where id = (select id from auth.users where email = 'teacher@example.com');
 
 ## Roadmap
 
-1. **Foundation**: app, logins, Class 8 syllabus, English/Telugu (this step)
-2. **Explanations**: step-by-step AI explanations per chapter, grounded in NCERT and uploaded materials
+1. **Foundation**: app, logins, Class 8 syllabus, English/Telugu
+2. **Explanations**: step-by-step AI explanations per chapter, grounded in NCERT and uploaded materials (this step)
 3. **Exams**: a different paper for every student, MCQ and written answers, results for staff only
 4. **Staff dashboard and launch**: uploads, results, answer review, go live on the domain
