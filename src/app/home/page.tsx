@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
+import { grade8 } from "@/data/curriculum";
 import { requireProfile } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Home" };
@@ -9,9 +11,25 @@ export default async function StudentHome() {
   return (
     <div className="min-h-dvh bg-slate-50">
       <TopBar email={profile.email} />
-      <main className="mx-auto max-w-5xl px-4 py-10">
-        <h1 className="text-2xl font-bold sm:text-3xl">Welcome 👋</h1>
-        <p className="mt-2 text-slate-600">Your account is approved. Lessons and tests will appear here soon.</p>
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        <h1 className="text-2xl font-bold sm:text-3xl">Choose a subject</h1>
+        <p className="mt-1 text-slate-600">Class 8 · CBSE · సబ్జెక్టును ఎంచుకోండి</p>
+        <ul className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
+          {grade8.subjects.map((s) => (
+            <li key={s.slug}>
+              <Link
+                href={`/learn/${s.slug}`}
+                className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-brand hover:shadow-md"
+              >
+                <span aria-hidden className="text-3xl">{s.icon}</span>
+                <span className="mt-3 text-lg font-semibold">{s.name.en}</span>
+                <span lang="te" className="text-slate-600">{s.name.te}</span>
+                <span className="mt-1 text-sm text-slate-500">{s.book}</span>
+                <span className="mt-auto pt-3 text-sm text-brand">{s.chapters.length} chapters</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </main>
     </div>
   );

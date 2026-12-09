@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { decide } from "@/app/actions/admin";
+import { AdminNav } from "@/components/AdminNav";
 import { TopBar } from "@/components/TopBar";
 import { createClient, requireProfile, type Status } from "@/lib/supabase/server";
 
@@ -35,6 +36,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <div className="min-h-dvh bg-slate-50">
       <TopBar email={me.email} label="Admin" />
+      <AdminNav current="/admin" />
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold sm:text-3xl">Student sign-ups</h1>
         <nav className="mt-4 flex gap-2 overflow-x-auto" aria-label="Filter sign-ups">
