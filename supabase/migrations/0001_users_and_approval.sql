@@ -43,6 +43,11 @@ create policy "Admins update other profiles"
   using ((select public.is_admin()) and id <> (select auth.uid()))
   with check ((select public.is_admin()));
 
+-- New Supabase projects no longer expose tables to the app automatically, so grant reads here.
+-- RLS above still limits which rows each person sees.
+grant usage on schema public to authenticated;
+grant select on public.profiles to authenticated;
+grant execute on function public.is_admin() to authenticated;
 revoke update on public.profiles from authenticated, anon;
 grant update (status, decided_at, decided_by) on public.profiles to authenticated;
 
@@ -62,3 +67,8 @@ $$;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- People who signed up before this trigger existed get a profile too.
+insert into public.profiles (id, email)
+select u.id, coalesce(u.email, '') from auth.users u
+on conflict (id) do nothing;
