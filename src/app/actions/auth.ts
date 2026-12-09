@@ -37,6 +37,8 @@ export async function sendCode(prev: AuthState, formData: FormData): Promise<Aut
     },
   });
   if (error) {
+    // Shows up in Vercel's runtime logs, so email setup problems can be traced.
+    console.error("signInWithOtp failed", { status: error.status, code: error.code, message: error.message });
     if (mode === "login" && /signups? not allowed|user not found/i.test(error.message)) {
       return { step: "email", mode, email, error: "No account uses this email yet. Please sign up first." };
     }
