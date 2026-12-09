@@ -3,23 +3,25 @@
 import { useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { saveMaterial, startUpload } from "@/app/actions/materials";
-import { grade8 } from "@/data/curriculum";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/config";
 
 const field = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 
-export function UploadMaterialForm({ defaultSubject }: { defaultSubject?: string }) {
-  const [subject, setSubject] = useState(defaultSubject ?? grade8.subjects[0].slug);
+type Option = { id: string; name: string; chapters: { id: string; label: string }[] };
+
+export function UploadMaterialForm({ subjects, defaultSubject }: { subjects: Option[]; defaultSubject?: string }) {
+  const [subject, setSubject] = useState(defaultSubject ?? subjects[0]?.id ?? "");
   const [status, setStatus] = useState<{ busy?: boolean; error?: string; done?: string }>({});
   const form = useRef<HTMLFormElement>(null);
-  const chapters = grade8.subjects.find((s) => s.slug === subject)?.chapters ?? [];
+  const chapters = subjects.find((s) => s.id === subject)?.chapters ?? [];
 
   async function upload(fd: FormData) {
     const file = fd.get("file");
     if (!(file instanceof File) || !file.size) return setStatus({ error: "Choose a file to upload." });
-    const chapter = String(fd.get("chapter"));
+    const chapterId = String(fd.get("chapter") ?? "");
+    if (!chapterId) return setStatus({ error: "Add a chapter to this subject first." });
     const title = String(fd.get("title") ?? "");
-    const meta = { subject, chapter, fileName: file.name, size: file.size };
+    const meta = { chapterId, fileName: file.name, size: file.size };
 
     setStatus({ busy: true });
     const ticket = await startUpload(meta);
@@ -42,8 +44,8 @@ export function UploadMaterialForm({ defaultSubject }: { defaultSubject?: string
       <label className="block">
         <span className="mb-1 block text-sm font-medium">Subject</span>
         <select name="subject" value={subject} onChange={(e) => setSubject(e.target.value)} className={field}>
-          {grade8.subjects.map((s) => (
-            <option key={s.slug} value={s.slug}>{s.name.en}</option>
+          {subjects.map((s) => (
+            <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </select>
       </label>
@@ -51,9 +53,7 @@ export function UploadMaterialForm({ defaultSubject }: { defaultSubject?: string
         <span className="mb-1 block text-sm font-medium">Chapter</span>
         <select key={subject} name="chapter" required className={field}>
           {chapters.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.part ? `Part ${c.part}, ` : ""}{c.number}. {c.title.en}
-            </option>
+            <option key={c.id} value={c.id}>{c.label}</option>
           ))}
         </select>
       </label>

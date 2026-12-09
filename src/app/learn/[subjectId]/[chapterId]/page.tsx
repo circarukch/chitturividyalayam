@@ -2,29 +2,28 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
-import { getChapter } from "@/data/curriculum";
+import { chapterNumberLabel } from "@/lib/chapter-label";
+import { getChapter } from "@/lib/curriculum";
 import { canLearn } from "@/lib/access";
 import { fileIcon, fileSize, MATERIAL_COLUMNS, type Material } from "@/lib/materials";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 
-export async function generateMetadata({ params }: PageProps<"/learn/[subject]/[chapter]">): Promise<Metadata> {
-  const { subject, chapter } = await params;
-  return { title: getChapter(subject, chapter)?.chapter.title.en ?? "Chapter" };
+export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]/[chapterId]">): Promise<Metadata> {
+  return { title: (await getChapter((await params).chapterId))?.chapter.title_en ?? "Chapter" };
 }
 
-export default async function ChapterPage({ params }: PageProps<"/learn/[subject]/[chapter]">) {
+export default async function ChapterPage({ params }: PageProps<"/learn/[subjectId]/[chapterId]">) {
   const me = await requireProfile(canLearn);
   const p = await params;
-  const found = getChapter(p.subject, p.chapter);
-  if (!found) notFound();
+  const found = await getChapter(p.chapterId);
+  if (!found || found.subject.id !== p.subjectId) notFound();
   const { subject, chapter } = found;
 
   const supabase = await createClient();
   const { data } = await supabase
     .from("materials")
     .select(MATERIAL_COLUMNS)
-    .eq("subject", subject.slug)
-    .eq("chapter", chapter.slug)
+    .eq("chapter_id", chapter.id)
     .order("created_at", { ascending: true })
     .returns<Material[]>();
   const materials = data ?? [];
@@ -33,14 +32,14 @@ export default async function ChapterPage({ params }: PageProps<"/learn/[subject
     <div className="min-h-dvh bg-slate-50">
       <TopBar email={me.email} label={me.role === "admin" ? "Admin" : undefined} />
       <main className="mx-auto max-w-3xl px-4 py-8">
-        <Link href={`/learn/${subject.slug}`} className="text-sm text-brand hover:underline">
-          ← {subject.name.en}
+        <Link href={`/learn/${subject.id}`} className="text-sm text-brand hover:underline">
+          ← {subject.name_en}
         </Link>
         <p className="mt-3 text-sm font-semibold uppercase text-slate-500">
-          {chapter.part ? `Part ${chapter.part} · ` : ""}Chapter {chapter.number}
+          {chapterNumberLabel(chapter)}
         </p>
-        <h1 className="text-2xl font-bold sm:text-3xl">{chapter.title.en}</h1>
-        <p lang="te" className="mt-1 text-lg text-slate-600">{chapter.title.te}</p>
+        <h1 className="text-2xl font-bold sm:text-3xl">{chapter.title_en}</h1>
+        <p lang="te" className="mt-1 text-lg text-slate-600">{chapter.title_te}</p>
 
         <h2 className="mt-8 mb-3 text-lg font-semibold">Study materials</h2>
         {!materials.length ? (
