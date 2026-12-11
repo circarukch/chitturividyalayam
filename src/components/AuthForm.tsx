@@ -57,7 +57,7 @@ export function AuthForm() {
       <h2 className="text-2xl font-bold">{mode === "signup" ? "Create your account" : "Welcome back"}</h2>
       <p className="mt-2 text-slate-600">
         {mode === "signup"
-          ? "Enter your email and we'll send you a 6-digit code to confirm it. An admin then approves your account."
+          ? "Enter your email and we'll send you a 6-digit code to confirm it. Next, you fill in student, parent and school details, and an admin approves your account."
           : "Enter your email and we'll send you a 6-digit code to log in."}
       </p>
       <form action={sendAction} className="mt-6 space-y-4">
