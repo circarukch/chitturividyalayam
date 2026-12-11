@@ -78,6 +78,17 @@ body {
 .lesson strong {
   color: #0f172a;
 }
+.lesson blockquote {
+  margin: 1rem 0;
+  border-left: 4px solid #f59e0b;
+  border-radius: 0.75rem;
+  background: #fffbeb;
+  padding: 0.6rem 1rem;
+  color: #78350f;
+}
+.lesson blockquote p {
+  margin: 0;
+}
 .lesson hr {
   margin: 1.25rem 0;
   border-color: #e2e8f0;

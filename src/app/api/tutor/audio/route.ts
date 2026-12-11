@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { fingerprint, speechPieces } from "@/lib/speech";
+import { fingerprint, pieceText, speechPieces } from "@/lib/speech";
 import { createClient } from "@/lib/supabase/server";
 import { speechUrl } from "@/lib/tts";
 import { getTutor, json, learner, savedLesson, setup } from "@/lib/tutor-server";
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
       if (!tutor || !isLang(lang)) break;
       const body = await savedLesson(chapter, lang);
       if (!body) break;
-      text = speechPieces(body)[part];
+      text = pieceText(speechPieces(body)[part] ?? "");
       voice = tutor.voice;
       path = `lessons/${chapter}/${lang}/${fingerprint(body)}/${voice}/${part}.mp3`;
       break;
@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
         .maybeSingle<{ answer: string; lang: Lang; tutor_id: string | null }>();
       const tutor = data?.tutor_id ? await getTutor(data.tutor_id) : null;
       if (!data?.answer || !tutor) break;
-      text = speechPieces(data.answer)[part];
+      text = pieceText(speechPieces(data.answer)[part] ?? "");
       voice = tutor.voice;
       speakLang = data.lang;
       path = `answers/${id}/${fingerprint(data.answer)}/${voice}/${part}.mp3`;
