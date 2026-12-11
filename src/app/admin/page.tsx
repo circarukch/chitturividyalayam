@@ -22,18 +22,22 @@ type Row = StudentDetails & { id: string; email: string; status: Status; created
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const me = await requireProfile((p) => p.role === "admin");
-  const { tab, msg } = await searchParams;
+  const { tab, msg, q } = await searchParams;
   const status: Status = tab === "approved" || tab === "rejected" ? tab : "pending";
+  const search = searchFilter(q);
+  const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
 
   const supabase = await createClient();
+  let list = supabase
+    .from("profiles")
+    .select(`id, email, status, created_at, decided_at, ${DETAIL_COLUMNS}`)
+    .eq("role", "student");
+  // A search looks through every tab; otherwise show the chosen tab.
+  list = search ? list.or(search) : list.eq("status", status);
   const [{ data: students }, ...counts] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select(`id, email, status, created_at, decided_at, ${DETAIL_COLUMNS}`)
-      .eq("role", "student")
-      .eq("status", status)
-      .order("created_at", { ascending: status === "pending" })
-      .limit(500)
+    list
+      .order("created_at", { ascending: !search && status === "pending" })
+      .limit(search ? 100 : 500)
       .overrideTypes<Row[]>(),
     ...TABS.map((t) =>
       supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("status", t.status),
@@ -49,14 +53,30 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold sm:text-3xl">Student sign-ups</h1>
         <Notice msg={msg} />
+        <form action="/admin" role="search" className="mt-4 flex gap-2">
+          {status !== "pending" && <input type="hidden" name="tab" value={status} />}
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">Search students</span>
+            <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+            <input
+              type="search"
+              name="q"
+              defaultValue={query}
+              placeholder="Search by student or parent name, email or mobile number"
+              autoComplete="off"
+              className={`${input} py-2.5 pl-10`}
+            />
+          </label>
+          <button className="shrink-0 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark">Search</button>
+        </form>
         <nav className="mt-4 flex gap-2 overflow-x-auto" aria-label="Filter sign-ups">
           {TABS.map((t, i) => (
             <Link
               key={t.status}
               href={t.status === "pending" ? "/admin" : `/admin?tab=${t.status}`}
-              aria-current={t.status === status ? "page" : undefined}
+              aria-current={!search && t.status === status ? "page" : undefined}
               className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${
-                t.status === status ? "bg-brand text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"
+                !search && t.status === status ? "bg-brand text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"
               }`}
             >
               {t.label} ({counts[i].count ?? 0})
@@ -64,9 +84,22 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           ))}
         </nav>
 
+        {search && (
+          <p className="mt-4 text-sm text-slate-600">
+            {students?.length ?? 0} {students?.length === 1 ? "student matches" : "students match"}{" "}
+            <span className="font-semibold text-slate-900">&ldquo;{query}&rdquo;</span> across all tabs.{" "}
+            <Link href={status === "pending" ? "/admin" : `/admin?tab=${status}`} className="font-semibold text-brand hover:underline">
+              Clear search
+            </Link>
+          </p>
+        )}
         {!students?.length ? (
           <p className="mt-8 text-slate-600">
-            {status === "pending" ? "No one is waiting for approval." : `No ${status} students.`}
+            {search
+              ? "No student matches. Check the spelling, or try part of the name, email or number."
+              : status === "pending"
+                ? "No one is waiting for approval."
+                : `No ${status} students.`}
           </p>
         ) : (
           <ul className="mt-6 space-y-4">
@@ -74,7 +107,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               <li key={s.id} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <span className="min-w-0">
-                    <span className="block text-lg font-semibold">{s.student_name ?? "Details not given yet"}</span>
+                    <span className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+                      {s.student_name ?? "Details not given yet"}
+                      {search && <StatusBadge status={s.status} />}
+                    </span>
                     <span className="block break-all text-sm text-slate-600">{s.email}</span>
                     <span className="text-sm text-slate-500">
                       Signed up {dateFmt.format(new Date(s.created_at))}
@@ -84,8 +120,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   </span>
                   <form action={decide} className="flex gap-2">
                     <input type="hidden" name="id" value={s.id} />
-                    <input type="hidden" name="tab" value={status} />
-                    {status !== "approved" &&
+                    <input type="hidden" name="tab" value={s.status} />
+                    {s.status !== "approved" &&
                       (hasConsent(consents.get(s.id)) ? (
                         <button name="decision" value="approve" className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
                           Approve
@@ -95,9 +131,9 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                           Approve (needs parent consent)
                         </span>
                       ))}
-                    {status !== "rejected" && (
+                    {s.status !== "rejected" && (
                       <button name="decision" value="reject" className="rounded-full border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">
-                        {status === "approved" ? "Remove access" : "Reject"}
+                        {s.status === "approved" ? "Remove access" : "Reject"}
                       </button>
                     )}
                   </form>
@@ -158,7 +194,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   studentId={s.id}
                   parentName={s.parent_name}
                   parentEmail={s.parent_email}
-                  tab={status}
+                  tab={s.status}
                   dateFmt={dateFmt}
                 />
 
@@ -184,6 +220,33 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       </main>
     </div>
   );
+}
+
+const BADGES: Record<Status, string> = {
+  pending: "bg-amber-100 text-amber-900",
+  approved: "bg-green-100 text-green-900",
+  rejected: "bg-red-100 text-red-800",
+};
+
+function StatusBadge({ status }: { status: Status }) {
+  const label = TABS.find((t) => t.status === status)?.label ?? status;
+  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGES[status]}`}>{label}</span>;
+}
+
+/**
+ * Turns the admin's search words into a filter on name, email and mobile.
+ * Characters that have a meaning in the filter are dropped, so any text is safe to type.
+ */
+function searchFilter(q: string | string[] | undefined): string | null {
+  if (typeof q !== "string") return null;
+  const text = q.replace(/[^\p{L}\p{N}@.+_\- ]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+  if (text.length < 2) return null;
+  const like = (col: string, v: string) => `${col}.ilike."*${v}*"`;
+  const parts = ["student_name", "parent_name", "email", "parent_email", "school_name"].map((c) => like(c, text));
+  // Mobile numbers are stored as digits only, so match the digits typed (spaces or +91 ignored).
+  const digits = text.replace(/^\+91/, "").replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
+  if (digits.length >= 3) parts.push(like("parent_mobile", digits));
+  return parts.join(",");
 }
 
 function ConsentBox({
