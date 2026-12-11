@@ -6,14 +6,8 @@ import type { Status } from "@/lib/supabase/server";
 
 type Option = { decision: "approve" | "reject" | "wait"; to: Status; label: string; confirm: string; style: string };
 
+// Always in the same order as the tabs: Waiting, Approved, Rejected. Each target status has one colour.
 const OPTIONS: Option[] = [
-  {
-    decision: "approve",
-    to: "approved",
-    label: "Approve",
-    confirm: "Yes, approve",
-    style: "bg-brand text-white hover:bg-brand-dark",
-  },
   {
     decision: "wait",
     to: "pending",
@@ -22,11 +16,18 @@ const OPTIONS: Option[] = [
     style: "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100",
   },
   {
+    decision: "approve",
+    to: "approved",
+    label: "Move to Approved",
+    confirm: "Yes, move to Approved",
+    style: "bg-brand text-white hover:bg-brand-dark",
+  },
+  {
     decision: "reject",
     to: "rejected",
-    label: "Reject",
-    confirm: "Yes, reject",
-    style: "border border-red-200 text-red-700 hover:bg-red-50",
+    label: "Move to Rejected",
+    confirm: "Yes, move to Rejected",
+    style: "border border-red-200 bg-white text-red-700 hover:bg-red-50",
   },
 ];
 
@@ -74,11 +75,11 @@ export function StatusChanger({
       {OPTIONS.filter((o) => o.to !== status).map((o) =>
         o.to === "approved" && !canApprove ? (
           <span key={o.to} className={`${btn} bg-slate-100 text-slate-500`} title="A parent must give consent first">
-            Approve (needs parent consent)
+            Move to Approved (needs parent consent)
           </span>
         ) : (
           <button key={o.to} type="button" onClick={() => setPicked(o)} className={`${btn} ${o.style}`}>
-            {o.to === "rejected" && status === "approved" ? "Remove access" : o.label}
+            {o.label}
           </button>
         ),
       )}

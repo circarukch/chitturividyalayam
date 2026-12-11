@@ -106,7 +106,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <ul className="mt-6 space-y-4">
             {students.map((s) => (
               <li key={s.id} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-col items-start gap-3">
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-2 text-lg font-semibold">
                       {s.student_name ?? "Details not given yet"}
