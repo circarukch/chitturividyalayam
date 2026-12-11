@@ -9,6 +9,7 @@ import { canLearn } from "@/lib/access";
 import { fileIcon, fileSize, MATERIAL_COLUMNS, type Material } from "@/lib/materials";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { rewriteLesson } from "@/app/actions/tutors";
+import { LESSON_TAG } from "@/lib/ai/client";
 import { TutorLesson } from "@/components/TutorLesson";
 import { myTutor, setup } from "@/lib/tutor-server";
 import { LANG_LABEL, type Lang } from "@/lib/tutors";
@@ -38,6 +39,7 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
     .from("lessons")
     .select("lang, body")
     .eq("chapter_id", chapter.id)
+    .eq("model", LESSON_TAG)
     .returns<{ lang: Lang; body: string }[]>();
   const saved = Object.fromEntries((lessonRows ?? []).map((l) => [l.lang, l.body]));
   const here = `/learn/${subject.id}/${chapter.id}`;

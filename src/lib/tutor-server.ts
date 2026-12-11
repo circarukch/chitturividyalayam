@@ -1,6 +1,6 @@
 import "server-only";
 import { canLearn } from "@/lib/access";
-import { isAiConfigured } from "@/lib/ai/client";
+import { isAiConfigured, LESSON_TAG } from "@/lib/ai/client";
 import { getChapter, getSubject, gradeLabel } from "@/lib/curriculum";
 import { isServiceConfigured } from "@/lib/supabase/admin";
 import { createClient, getProfile, type Profile } from "@/lib/supabase/server";
@@ -66,6 +66,7 @@ export async function savedLesson(chapterId: string, lang: Lang): Promise<string
     .select("body")
     .eq("chapter_id", chapterId)
     .eq("lang", lang)
+    .eq("model", LESSON_TAG)
     .maybeSingle<{ body: string }>();
   return data?.body ?? null;
 }

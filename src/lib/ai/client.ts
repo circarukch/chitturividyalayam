@@ -12,3 +12,9 @@ export function getClient() {
   client ??= new Anthropic();
   return client;
 }
+
+/**
+ * Saved with each lesson. Change it when the teaching prompt changes: lessons saved under an older
+ * tag are ignored and written again the next time a student opens the chapter.
+ */
+export const LESSON_TAG = `${MODEL}/classroom-2`;

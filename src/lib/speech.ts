@@ -33,12 +33,12 @@ function speakable(markdown: string) {
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/^\s*\|?\s*:?-{2,}.*$/gm, "")
+    .replace(/^[ \t]*\|?[ \t]*:?-{2,}.*$/gm, "")
     .replace(/\|/g, ", ")
-    .replace(/^#{1,6}\s*(.+)$/gm, "$1.")
-    .replace(/^\s*>\s?/gm, "")
+    .replace(/^#{1,6}[ \t]*(.+)$/gm, "$1.")
+    .replace(/^[ \t]*>[ \t]?/gm, "")
     // List items become sentences, so the voice pauses between them.
-    .replace(/^\s*(?:[-*+]|\d+[.)])\s+(.*?)\s*$/gm, (_, item: string) => `${item}${/[.!?:;।]$/.test(item) ? "" : "."}\n\n`)
+    .replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.*?)[ \t]*$/gm, (_, item: string) => `${item}${/[.!?:;।]$/.test(item) ? "" : "."}\n\n`)
     .replace(/[*_`~]+/g, "")
     .replace(/\$+/g, "")
     .replace(/^-{3,}$/gm, "");
@@ -67,7 +67,17 @@ function splitLong(p: string): string[] {
   return out;
 }
 
-/** The pieces to record, in order: paragraphs joined up to about MAX_PIECE characters. */
+/** A "Think" question the tutor asks mid-lesson, e.g. "> **Think:** Why is 16 a square number?" */
+const THINK = /^(?:Think|ఆలోచించండి)\s*:/;
+
+/** True when a piece ends with a question for the student, so the player stops and lets them think. */
+export const endsWithThink = (piece: string) => THINK.test(piece.slice(piece.lastIndexOf("\u2063") + 1));
+
+/**
+ * The pieces to record, in order: paragraphs joined up to about MAX_PIECE characters.
+ * A piece always ends right after a "Think" question, so the lesson can pause there like a class does.
+ * Paragraphs inside a piece are joined with an invisible separator (U+2063) that the voice ignores.
+ */
 export function speechPieces(markdown: string): string[] {
   const pieces: string[] = [];
   let cur = "";
@@ -75,11 +85,18 @@ export function speechPieces(markdown: string): string[] {
     if (cur && (cur + " " + para).length > MAX_PIECE) {
       pieces.push(cur);
       cur = para;
-    } else cur = cur ? `${cur} ${para}` : para;
+    } else cur = cur ? `${cur} \u2063${para}` : para;
+    if (THINK.test(para)) {
+      pieces.push(cur);
+      cur = "";
+    }
   }
   if (cur) pieces.push(cur);
   return pieces;
 }
+
+/** The text of a piece for showing on screen. */
+export const pieceText = (piece: string) => piece.replace(/\u2063/g, "");
 
 /** Short, stable fingerprint of a text, used to name recorded speech so a changed text is re-recorded. */
 export function fingerprint(text: string) {

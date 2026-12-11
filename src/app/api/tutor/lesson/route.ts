@@ -1,5 +1,5 @@
 import { streamLesson } from "@/lib/ai/tutor";
-import { MODEL } from "@/lib/ai/client";
+import { LESSON_TAG } from "@/lib/ai/client";
 import { streamToResponse } from "@/lib/ai/stream-response";
 import { chapterMaterials } from "@/lib/material-text";
 import { createServiceClient } from "@/lib/supabase/admin";
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     async (body) => {
       const { error } = await createServiceClient()
         .from("lessons")
-        .upsert({ chapter_id: chapterId, lang, body, model: MODEL });
+        .upsert({ chapter_id: chapterId, lang, body, model: LESSON_TAG });
       if (error) console.error("saving lesson failed", error);
     },
     { "X-Lesson": "new", "X-Materials": String(materials.length) },

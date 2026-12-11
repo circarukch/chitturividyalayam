@@ -9,6 +9,8 @@ export type SpeechState = {
   count: number;
   playing: boolean;
   loading: boolean;
+  /** Stopped after a question, waiting for the student to think and press Continue. */
+  thinking: boolean;
   error: string | null;
 };
 
@@ -19,7 +21,16 @@ export type SpeechState = {
 export function useSpeech(rate: number) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const urls = useRef<string[]>([]);
-  const [state, setState] = useState<SpeechState>({ key: null, index: 0, count: 0, playing: false, loading: false, error: null });
+  const pauses = useRef<boolean[]>([]);
+  const [state, setState] = useState<SpeechState>({
+    key: null,
+    index: 0,
+    count: 0,
+    playing: false,
+    loading: false,
+    thinking: false,
+    error: null,
+  });
   /** Which list is loaded and which piece is playing, for event handlers. */
   const pos = useRef({ key: null as string | null, index: 0 });
 
@@ -28,7 +39,7 @@ export function useSpeech(rate: number) {
     const src = urls.current[index];
     if (!el || !src) return;
     pos.current.index = index;
-    setState((s) => ({ ...s, index, loading: true, playing: true, error: null }));
+    setState((s) => ({ ...s, index, loading: true, playing: true, thinking: false, error: null }));
     el.src = src;
     el.play().catch(() => setState((s) => ({ ...s, playing: false, loading: false })));
   }, []);
@@ -42,7 +53,9 @@ export function useSpeech(rate: number) {
     const onPause = () => setState((s) => ({ ...s, playing: false }));
     const onEnded = () => {
       const { index } = pos.current;
-      if (index + 1 < urls.current.length) load(index + 1);
+      if (pauses.current[index] && index + 1 < urls.current.length)
+        setState((s) => ({ ...s, playing: false, loading: false, thinking: true }));
+      else if (index + 1 < urls.current.length) load(index + 1);
       else setState((s) => ({ ...s, playing: false, loading: false }));
     };
     const onError = () =>
@@ -69,18 +82,19 @@ export function useSpeech(rate: number) {
 
   /** Starts `list` from `index`, or resumes/pauses if `key` is already loaded. */
   const toggle = useCallback(
-    (key: string, list: string[], index = 0) => {
+    (key: string, list: string[], index = 0, pauseAfter: boolean[] = []) => {
       const el = audio.current;
       if (!el) return;
       const s = pos.current;
-      if (s.key === key && index === s.index && el.src) {
+      if (s.key === key && index === s.index && el.src && !el.ended) {
         if (el.paused) el.play().catch(() => {});
         else el.pause();
         return;
       }
       urls.current = list;
+      pauses.current = pauseAfter;
       pos.current = { key, index };
-      setState({ key, index, count: list.length, playing: true, loading: true, error: null });
+      setState({ key, index, count: list.length, playing: true, loading: true, thinking: false, error: null });
       load(index);
     },
     [load],
@@ -89,7 +103,7 @@ export function useSpeech(rate: number) {
   const stop = useCallback(() => {
     audio.current?.pause();
     pos.current = { key: null, index: 0 };
-    setState((s) => ({ ...s, key: null, playing: false, loading: false }));
+    setState((s) => ({ ...s, key: null, playing: false, loading: false, thinking: false }));
   }, []);
 
   return { state, toggle, stop };

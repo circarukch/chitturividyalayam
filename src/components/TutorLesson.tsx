@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Markdown } from "./Markdown";
 import { useSpeech } from "./useSpeech";
-import { speechPieces } from "@/lib/speech";
+import { endsWithThink, pieceText, speechPieces } from "@/lib/speech";
 import { LANG_LABEL, LANGS, type Lang } from "@/lib/tutors";
 
 export type TutorCard = { id: string; name: string; name_te: string; avatar: string; gender: "female" | "male" };
@@ -121,6 +121,7 @@ export function TutorLesson({
     [pieces, chapterId, lang, tutor.id],
   );
   const lessonKey = `lesson:${lang}`;
+  const thinkStops = useMemo(() => pieces.map(endsWithThink), [pieces]);
 
   function pickLang(l: Lang) {
     if (status === "writing") return;
@@ -271,16 +272,26 @@ export function TutorLesson({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => toggle(lessonKey, lessonUrls, lessonPlaying ? speech.index : 0)}
+                    onClick={() =>
+                      speech.thinking && lessonPlaying
+                        ? toggle(lessonKey, lessonUrls, speech.index + 1, thinkStops)
+                        : toggle(lessonKey, lessonUrls, lessonPlaying ? speech.index : 0, thinkStops)
+                    }
                     className="rounded-full bg-accent px-5 py-2 font-semibold text-white hover:bg-accent-dark"
                   >
-                    {lessonPlaying && speech.playing ? "⏸ Pause" : lessonPlaying ? "▶ Resume" : `🔊 Listen to ${name}`}
+                    {lessonPlaying && speech.thinking
+                      ? "▶ Continue"
+                      : lessonPlaying && speech.playing
+                        ? "⏸ Pause"
+                        : lessonPlaying
+                          ? "▶ Resume"
+                          : `🔊 Listen to ${name}`}
                   </button>
                   <button
                     type="button"
                     aria-label="Previous part"
                     disabled={!lessonPlaying || speech.index === 0}
-                    onClick={() => toggle(lessonKey, lessonUrls, speech.index - 1)}
+                    onClick={() => toggle(lessonKey, lessonUrls, speech.index - 1, thinkStops)}
                     className="rounded-full border border-slate-300 px-3 py-2 disabled:opacity-40"
                   >
                     ⏮
@@ -289,7 +300,7 @@ export function TutorLesson({
                     type="button"
                     aria-label="Next part"
                     disabled={!lessonPlaying || speech.index + 1 >= pieces.length}
-                    onClick={() => toggle(lessonKey, lessonUrls, speech.index + 1)}
+                    onClick={() => toggle(lessonKey, lessonUrls, speech.index + 1, thinkStops)}
                     className="rounded-full border border-slate-300 px-3 py-2 disabled:opacity-40"
                   >
                     ⏭
@@ -311,10 +322,19 @@ export function TutorLesson({
                     {lessonPlaying && speech.loading && " · getting ready…"}
                   </span>
                 </div>
-                {lessonPlaying && (
-                  <p lang={lang} className="mt-2 line-clamp-3 rounded-xl bg-brand-light/60 p-3 text-sm text-brand-dark">
-                    {pieces[speech.index]}
-                  </p>
+                {lessonPlaying && speech.thinking ? (
+                  <div lang={lang} className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                    <p className="font-semibold">
+                      🤔 {lang === "te" ? "ఆలోచించండి! సమాధానం అనుకున్నాక Continue నొక్కండి." : "Have a think! Press Continue when you have your answer."}
+                    </p>
+                    <p className="mt-1">{pieceText(pieces[speech.index]).split(/(?=Think:|ఆలోచించండి:)/).pop()}</p>
+                  </div>
+                ) : (
+                  lessonPlaying && (
+                    <p lang={lang} className="mt-2 line-clamp-3 rounded-xl bg-brand-light/60 p-3 text-sm text-brand-dark">
+                      {pieceText(pieces[speech.index])}
+                    </p>
+                  )
                 )}
                 {speech.error && speech.key === lessonKey && <p className="mt-2 text-sm text-red-700">{speech.error}</p>}
               </div>
