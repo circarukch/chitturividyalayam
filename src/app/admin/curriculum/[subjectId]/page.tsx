@@ -4,12 +4,16 @@ import { notFound } from "next/navigation";
 import { deleteChapter, saveChapter } from "@/app/actions/curriculum";
 import { AdminNav } from "@/components/AdminNav";
 import { dangerBtn, Field, ghostBtn, input, Notice, primaryBtn } from "@/components/admin-ui";
+import { MaterialList } from "@/components/MaterialList";
 import { TopBar } from "@/components/TopBar";
+import { UploadMaterialForm } from "@/components/UploadMaterialForm";
 import { chapterNumberLabel } from "@/lib/chapter-label";
-import { getSubject, type Chapter } from "@/lib/curriculum";
-import { requireProfile } from "@/lib/supabase/server";
+import { getCurriculum, getSubject, gradeLabel, type Chapter } from "@/lib/curriculum";
+import { MATERIAL_COLUMNS, type Material } from "@/lib/materials";
+import { createClient, requireProfile } from "@/lib/supabase/server";
+import { uploadOptions } from "@/lib/upload-options";
 
-export const metadata: Metadata = { title: "Chapters" };
+export const metadata: Metadata = { title: "Chapters & files" };
 
 function ChapterFields({ subjectId, c, nextNumber, nextPart }: { subjectId: string; c?: Chapter; nextNumber: number; nextPart?: number | null }) {
   return (
@@ -40,19 +44,40 @@ export default async function SubjectChaptersPage({ params, searchParams }: Page
   const last = subject.chapters.at(-1);
   const nextNumber = (last?.number ?? 0) + 1;
 
+  const supabase = await createClient();
+  const [curriculum, { data }] = await Promise.all([
+    getCurriculum(),
+    subject.chapters.length
+      ? supabase
+          .from("materials")
+          .select(MATERIAL_COLUMNS)
+          .in("chapter_id", subject.chapters.map((c) => c.id))
+          .order("created_at", { ascending: true })
+          .returns<Material[]>()
+      : Promise.resolve({ data: [] as Material[] }),
+  ]);
+  const materials = data ?? [];
+
   return (
     <div className="min-h-dvh bg-slate-50">
       <TopBar email={me.email} label="Admin" />
       <AdminNav current="/admin/curriculum" />
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <Link href="/admin/curriculum" className="text-sm text-brand hover:underline">← All subjects</Link>
-        <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
-          <span aria-hidden>{subject.icon}</span> {subject.name_en} chapters
+        <Link href={`/admin/curriculum?grade=${subject.grade_id}`} className="text-sm text-brand hover:underline">
+          ← {subject.grade.name} subjects
+        </Link>
+        <p className="mt-3 text-sm font-semibold uppercase text-slate-500">🎓 {gradeLabel(subject.grade)}</p>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
+          <span aria-hidden>{subject.icon}</span> {subject.name_en}: chapters & files
         </h1>
         <p lang="te" className="mt-1 text-slate-600">{subject.name_te}</p>
         <Notice msg={msg} />
 
-        <ol className="mt-6 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+        <h2 className="mt-8 mb-3 text-lg font-semibold">Upload a study material</h2>
+        <UploadMaterialForm grades={uploadOptions(curriculum)} defaultGrade={subject.grade_id} defaultSubject={subject.id} />
+
+        <h2 className="mt-10 mb-3 text-lg font-semibold">Chapters</h2>
+        <ol className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
           {subject.chapters.map((c) => (
             <li key={c.id} className="p-4">
               <div className="flex flex-wrap items-start gap-3">
@@ -62,8 +87,11 @@ export default async function SubjectChaptersPage({ params, searchParams }: Page
                   <span lang="te" className="block text-sm text-slate-600">{c.title_te}</span>
                 </span>
               </div>
-              <details className="mt-2">
-                <summary className={`inline-block ${ghostBtn}`}>Edit</summary>
+              <div className="mt-3">
+                <MaterialList items={materials.filter((m) => m.chapter_id === c.id)} />
+              </div>
+              <details className="mt-3">
+                <summary className={`inline-block ${ghostBtn}`}>Edit chapter</summary>
                 <form action={saveChapter} className="mt-3 rounded-xl bg-slate-50 p-4">
                   <ChapterFields subjectId={subject.id} c={c} nextNumber={nextNumber} />
                   <button className={`mt-3 ${primaryBtn}`}>Save</button>

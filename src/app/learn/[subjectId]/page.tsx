@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
-import { getSubject } from "@/lib/curriculum";
+import { getSubject, gradeLabel } from "@/lib/curriculum";
 import { canLearn } from "@/lib/access";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 
@@ -26,12 +26,13 @@ export default async function SubjectPage({ params }: PageProps<"/learn/[subject
     <div className="min-h-dvh bg-slate-50">
       <TopBar email={me.email} label={me.role === "admin" ? "Admin" : undefined} />
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <Link href={me.role === "admin" ? "/admin/materials" : "/home"} className="text-sm text-brand hover:underline">
+        <Link href={me.role === "admin" ? `/admin/curriculum/${subject.id}` : "/home"} className="text-sm text-brand hover:underline">
           ← {me.role === "admin" ? "Back to admin" : "All subjects"}
         </Link>
         <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
           <span aria-hidden>{subject.icon}</span> {subject.name_en}
         </h1>
+        <p className="mt-1 text-sm font-semibold uppercase text-slate-500">{gradeLabel(subject.grade)}</p>
         <p lang="te" className="mt-1 text-slate-600">{subject.name_te} · {subject.book}</p>
 
         <ol className="mt-6 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">

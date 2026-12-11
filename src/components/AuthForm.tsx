@@ -5,8 +5,25 @@ import { sendCode, verifyCode, type AuthState } from "@/app/actions/auth";
 
 const field =
   "w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-brand focus:outline-none";
-const primary =
-  "w-full rounded-full bg-brand px-6 py-3 font-semibold text-white hover:bg-brand-dark disabled:opacity-60";
+const button = "w-full rounded-full px-6 py-3 font-semibold text-white shadow-sm disabled:opacity-60";
+
+/** Sign up is orange and Log in is blue everywhere, so the two are easy to tell apart. */
+const MODES = {
+  signup: {
+    label: "Sign up",
+    icon: "✍️",
+    tab: "bg-orange-50 text-accent-dark ring-1 ring-orange-200 hover:bg-orange-100",
+    active: "bg-orange-600 text-white shadow-md ring-2 ring-orange-600",
+    primary: `${button} bg-orange-600 hover:bg-accent-dark`,
+  },
+  login: {
+    label: "Log in",
+    icon: "🔑",
+    tab: "bg-blue-50 text-brand ring-1 ring-blue-200 hover:bg-blue-100",
+    active: "bg-brand text-white shadow-md ring-2 ring-brand",
+    primary: `${button} bg-brand hover:bg-brand-dark`,
+  },
+} as const;
 
 export function AuthForm() {
   const [mode, setMode] = useState<"signup" | "login">("signup");
@@ -20,7 +37,7 @@ export function AuthForm() {
 
   return (
     <div>
-      <div className="mb-6 grid grid-cols-2 rounded-full bg-slate-100 p-1" role="tablist" aria-label="Sign up or log in">
+      <div className="mb-6 grid grid-cols-2 gap-3" role="tablist" aria-label="Sign up or log in">
         {(["signup", "login"] as const).map((m) => (
           <button
             key={m}
@@ -28,11 +45,12 @@ export function AuthForm() {
             role="tab"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={`min-h-10 rounded-full text-sm font-semibold transition ${
-              mode === m ? "bg-white text-brand-dark shadow" : "text-slate-600"
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-full text-base font-semibold transition ${
+              mode === m ? MODES[m].active : MODES[m].tab
             }`}
           >
-            {m === "signup" ? "Sign up" : "Log in"}
+            <span aria-hidden>{MODES[m].icon}</span>
+            {MODES[m].label}
           </button>
         ))}
       </div>
@@ -59,7 +77,7 @@ export function AuthForm() {
         {sent.error && sent.mode === mode && (
           <p role="alert" className="text-sm text-red-700">{sent.error}</p>
         )}
-        <button disabled={sending} className={primary}>
+        <button disabled={sending} className={MODES[mode].primary}>
           {sending ? "Sending code…" : "Send code"}
         </button>
       </form>
@@ -94,7 +112,7 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
           />
         </label>
         {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
-        <button disabled={verifying} className={primary}>
+        <button disabled={verifying} className={MODES[sent.mode].primary}>
           {verifying ? "Checking…" : sent.mode === "signup" ? "Verify and sign up" : "Verify and log in"}
         </button>
       </form>

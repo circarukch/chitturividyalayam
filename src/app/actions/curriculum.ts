@@ -21,30 +21,58 @@ async function adminClient() {
   return createClient();
 }
 
-/** Adds a subject, or edits it when an id is given. */
+const HOME = "/admin/curriculum";
+const gradePage = (gradeId: string) => (gradeId ? `${HOME}?grade=${gradeId}` : HOME);
+
+/** Adds a grade, or edits it when an id is given. */
+export async function saveGrade(fd: FormData) {
+  const supabase = await adminClient();
+  const id = text(fd, "id", 36);
+  const row = { name: text(fd, "name", 50), board: text(fd, "board", 100), position: int(fd, "position") ?? 0 };
+  if (!row.name) done(gradePage(id), "The grade name can't be empty.");
+  const { data, error } = id
+    ? await supabase.from("grades").update(row).eq("id", id).select("id").single()
+    : await supabase.from("grades").insert(row).select("id").single();
+  if (error) console.error("saveGrade failed", error);
+  done(gradePage(data?.id ?? id), error ? "Couldn't save the grade. Please try again." : `Saved "${row.name}".`);
+}
+
+export async function deleteGrade(fd: FormData) {
+  const supabase = await adminClient();
+  const id = text(fd, "id", 36);
+  const { error } = await supabase.from("grades").delete().eq("id", id);
+  if (error) done(gradePage(id), "This grade still has subjects. Delete or move its subjects first.");
+  done(HOME, "Grade deleted.");
+}
+
+/** Adds a subject to a grade, or edits it when an id is given. */
 export async function saveSubject(fd: FormData) {
   const supabase = await adminClient();
   const id = text(fd, "id", 36);
+  const gradeId = text(fd, "grade_id", 36);
+  const back = gradePage(gradeId);
+  if (!gradeId) done(back, "Choose a grade for the subject.");
   const row = {
+    grade_id: gradeId,
     name_en: text(fd, "name_en", 100),
     name_te: text(fd, "name_te", 100),
     book: text(fd, "book", 200),
     icon: text(fd, "icon", 8) || "📘",
     position: int(fd, "position") ?? 0,
   };
-  if (!row.name_en) done("/admin/curriculum", "The English name can't be empty.");
+  if (!row.name_en) done(back, "The English name can't be empty.");
   const { error } = id
     ? await supabase.from("subjects").update(row).eq("id", id)
     : await supabase.from("subjects").insert(row);
   if (error) console.error("saveSubject failed", error);
-  done("/admin/curriculum", error ? "Couldn't save the subject. Please try again." : `Saved "${row.name_en}".`);
+  done(back, error ? "Couldn't save the subject. Please try again." : `Saved "${row.name_en}".`);
 }
 
 export async function deleteSubject(fd: FormData) {
   const supabase = await adminClient();
   const { error } = await supabase.from("subjects").delete().eq("id", text(fd, "id", 36));
   done(
-    "/admin/curriculum",
+    gradePage(text(fd, "grade_id", 36)),
     error ? "This subject still has study materials. Delete its files first, then the subject." : "Subject deleted.",
   );
 }
