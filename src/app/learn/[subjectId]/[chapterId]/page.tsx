@@ -11,8 +11,8 @@ import { createClient, requireProfile } from "@/lib/supabase/server";
 import { rewriteLesson } from "@/app/actions/tutors";
 import { LESSON_TAG } from "@/lib/ai/client";
 import { TutorLesson } from "@/components/TutorLesson";
-import { myTutor, setup } from "@/lib/tutor-server";
-import { LANG_LABEL, type Lang } from "@/lib/tutors";
+import { getTutor, myTutor, setup } from "@/lib/tutor-server";
+import { isLang, LANG_LABEL, type Lang } from "@/lib/tutors";
 
 export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]/[chapterId]">): Promise<Metadata> {
   return { title: (await getChapter((await params).chapterId))?.chapter.title_en ?? "Chapter" };
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]
 export default async function ChapterPage({ params, searchParams }: PageProps<"/learn/[subjectId]/[chapterId]">) {
   const me = await requireProfile(canLearn);
   const p = await params;
-  const { msg } = await searchParams;
+  const { msg, tutor: tutorParam, lang: langParam } = await searchParams;
   const found = await getChapter(p.chapterId);
   if (!found || found.subject.id !== p.subjectId) notFound();
   const { subject, chapter } = found;
@@ -34,7 +34,10 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
     .order("created_at", { ascending: true })
     .returns<Material[]>();
   const materials = data ?? [];
-  const { tutor } = await myTutor(me);
+  // Admins can open any tutor (from the Tutors tab) without changing their own choice.
+  const preview = me.role === "admin" && typeof tutorParam === "string" ? await getTutor(tutorParam) : null;
+  const tutor = preview ?? (await myTutor(me)).tutor;
+  const startLang = isLang(langParam) ? langParam : undefined;
   const { data: lessonRows } = await supabase
     .from("lessons")
     .select("lang, body")
@@ -67,6 +70,8 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
             ready={{ ai: setup.ai && setup.storage, voice: setup.voice && setup.storage }}
             hasMaterials={materials.length > 0}
             backHref={here}
+            initialLang={startLang}
+            preview={Boolean(preview)}
           />
         )}
         {me.role === "admin" && (lessonRows ?? []).length > 0 && (

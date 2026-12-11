@@ -6,7 +6,10 @@ import { PlayButton } from "@/components/PlayButton";
 import { TopBar } from "@/components/TopBar";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { setup } from "@/lib/tutor-server";
-import { TUTOR_COLUMNS, VOICES, voiceLabel, type Tutor } from "@/lib/tutors";
+import { getCurriculum, gradeLabel } from "@/lib/curriculum";
+import { LESSON_TAG } from "@/lib/ai/client";
+import { LessonPreviewPicker, type PickerGrade } from "@/components/LessonPreviewPicker";
+import { TUTOR_COLUMNS, VOICES, voiceLabel, type Lang, type Tutor } from "@/lib/tutors";
 
 export const metadata: Metadata = { title: "Tutors" };
 
@@ -100,7 +103,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
   const { msg } = await searchParams;
   const supabase = await createClient();
   const since = daysAgo(30);
-  const [{ data }, { data: qs }, { data: flagged }] = await Promise.all([
+  const [{ data }, { data: qs }, { data: flagged }, curriculum, { data: written }] = await Promise.all([
     supabase.from("tutors").select(TUTOR_COLUMNS).order("position").order("name").returns<Tutor[]>(),
     supabase
       .from("tutor_questions")
@@ -116,7 +119,24 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
       .order("created_at", { ascending: false })
       .limit(50)
       .returns<Question[]>(),
+    getCurriculum(),
+    supabase.from("lessons").select("chapter_id, lang").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang }[]>(),
   ]);
+  const ready = new Map<string, Lang[]>();
+  for (const l of written ?? []) ready.set(l.chapter_id, [...(ready.get(l.chapter_id) ?? []), l.lang]);
+  const pickerGrades: PickerGrade[] = curriculum
+    .map((g) => ({
+      id: g.id,
+      label: gradeLabel(g),
+      subjects: g.subjects
+        .filter((s) => s.chapters.length)
+        .map((s) => ({
+          id: s.id,
+          name: `${s.icon} ${s.name_en}`,
+          chapters: s.chapters.map((c) => ({ id: c.id, part: c.part, number: c.number, title: c.title_en, ready: ready.get(c.id) ?? [] })),
+        })),
+    }))
+    .filter((g) => g.subjects.length);
   const tutors = data ?? [];
   const next = Math.max(0, ...tutors.map((t) => t.position)) + 1;
   const allSet = setup.ai && setup.voice && setup.storage;
@@ -133,6 +153,18 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
           Chapters. Students pick the tutor they like.
         </p>
         <Notice msg={msg} />
+
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="font-semibold">🎧 Listen to a lesson</h2>
+          <p className="mb-3 text-sm text-slate-600">
+            Pick any chapter, tutor and language to hear the lesson exactly as a student does. This doesn&apos;t change any
+            student&apos;s tutor.
+          </p>
+          <LessonPreviewPicker
+            grades={pickerGrades}
+            tutors={(data ?? []).map((t) => ({ id: t.id, name: t.name, avatar: t.avatar, active: t.active }))}
+          />
+        </section>
 
         {!!flagged?.length && (
           <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">
