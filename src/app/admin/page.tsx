@@ -24,8 +24,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const me = await requireProfile((p) => p.role === "admin");
   const { tab, msg, q } = await searchParams;
   const status: Status = tab === "approved" || tab === "rejected" ? tab : "pending";
-  const search = searchFilter(q);
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
+  const search = searchKey(query);
 
   const supabase = await createClient();
   let list = supabase
@@ -33,16 +33,17 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     .select(`id, email, status, created_at, decided_at, ${DETAIL_COLUMNS}`)
     .eq("role", "student");
   // A search looks through every tab; otherwise show the chosen tab.
-  list = search ? list.or(search) : list.eq("status", status);
-  const [{ data: students }, ...counts] = await Promise.all([
+  if (!search) list = list.eq("status", status);
+  const [{ data: listed }, ...counts] = await Promise.all([
     list
       .order("created_at", { ascending: !search && status === "pending" })
-      .limit(search ? 100 : 500)
+      .limit(search ? 5000 : 500)
       .overrideTypes<Row[]>(),
     ...TABS.map((t) =>
       supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("status", t.status),
     ),
   ]);
+  const students = search ? (listed ?? []).filter((s) => matches(s, search)).slice(0, 100) : listed;
   const consents = await latestConsents((students ?? []).map((s) => s.id));
   const dateFmt = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
@@ -233,20 +234,22 @@ function StatusBadge({ status }: { status: Status }) {
   return <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGES[status]}`}>{label}</span>;
 }
 
-/**
- * Turns the admin's search words into a filter on name, email and mobile.
- * Characters that have a meaning in the filter are dropped, so any text is safe to type.
- */
-function searchFilter(q: string | string[] | undefined): string | null {
-  if (typeof q !== "string") return null;
-  const text = q.replace(/[^\p{L}\p{N}@.+_\- ]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+/** Lower case with spaces and punctuation removed, so "Ravi Kumar", "ravikumar" and "98765 43210" all compare equal. */
+const squash = (v?: string | null) => (v ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/** What the admin typed, ready to compare. Null when it's too short to search. */
+function searchKey(query: string): { text: string; digits: string } | null {
+  const text = squash(query);
   if (text.length < 2) return null;
-  const like = (col: string, v: string) => `${col}.ilike."*${v}*"`;
-  const parts = ["student_name", "parent_name", "email", "parent_email", "school_name"].map((c) => like(c, text));
-  // Mobile numbers are stored as digits only, so match the digits typed (spaces or +91 ignored).
-  const digits = text.replace(/^\+91/, "").replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
-  if (digits.length >= 3) parts.push(like("parent_mobile", digits));
-  return parts.join(",");
+  // Mobile numbers are stored as 10 digits, so +91 or a leading 0 are ignored.
+  const digits = query.replace(/^\s*\+91/, "").replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
+  return { text, digits };
+}
+
+/** True when the student's or parent's name, either email, the school or the mobile contains the search. */
+function matches(s: Row, key: { text: string; digits: string }) {
+  if (key.digits.length >= 3 && (s.parent_mobile ?? "").includes(key.digits)) return true;
+  return [s.student_name, s.parent_name, s.email, s.parent_email, s.school_name].some((v) => squash(v).includes(key.text));
 }
 
 function ConsentBox({
