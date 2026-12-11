@@ -23,6 +23,9 @@ function TutorFields({ t, nextPosition }: { t?: Tutor; nextPosition: number }) {
       <Field label="Name (Telugu)" className="sm:col-span-2">
         <input name="name_te" lang="te" maxLength={60} defaultValue={t?.name_te} className={input} />
       </Field>
+      <Field label="Name (Hindi)" className="sm:col-span-2">
+        <input name="name_hi" lang="hi" maxLength={60} defaultValue={t?.name_hi} className={input} />
+      </Field>
       <Field label="Picture (emoji)">
         <input name="avatar" maxLength={16} defaultValue={t?.avatar ?? "🧑‍🏫"} className={input} />
       </Field>
@@ -46,16 +49,19 @@ function TutorFields({ t, nextPosition }: { t?: Tutor; nextPosition: number }) {
           ))}
         </select>
       </Field>
-      <label className="flex items-end gap-2 pb-2 sm:col-span-2">
+      <Field label="Hello message (English)" className="sm:col-span-2">
+        <textarea name="intro_en" rows={3} maxLength={500} defaultValue={t?.intro_en} className={input} />
+      </Field>
+      <Field label="Hello message (Telugu)" className="sm:col-span-2">
+        <textarea name="intro_te" lang="te" rows={3} maxLength={500} defaultValue={t?.intro_te} className={input} />
+      </Field>
+      <Field label="Hello message (Hindi)" className="sm:col-span-2">
+        <textarea name="intro_hi" lang="hi" rows={3} maxLength={500} defaultValue={t?.intro_hi} className={input} />
+      </Field>
+      <label className="flex items-center gap-2 sm:col-span-6">
         <input type="checkbox" name="active" defaultChecked={t?.active ?? true} className="size-5" />
         <span className="text-sm font-medium">Students can choose this tutor</span>
       </label>
-      <Field label="Hello message (English)" className="sm:col-span-3">
-        <textarea name="intro_en" rows={3} maxLength={500} defaultValue={t?.intro_en} className={input} />
-      </Field>
-      <Field label="Hello message (Telugu)" className="sm:col-span-3">
-        <textarea name="intro_te" lang="te" rows={3} maxLength={500} defaultValue={t?.intro_te} className={input} />
-      </Field>
     </div>
   );
 }
@@ -149,7 +155,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold sm:text-3xl">Tutors</h1>
         <p className="mt-1 text-slate-600">
-          AI tutors explain each chapter to students, out loud, in English or Telugu, using the files uploaded in Subjects &amp;
+          AI tutors explain each chapter to students, out loud, in English, Telugu or Hindi, using the files uploaded in Subjects &amp;
           Chapters. Students pick the tutor they like.
         </p>
         <Notice msg={msg} />
@@ -205,7 +211,8 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
                 <span aria-hidden className="grid size-14 place-items-center rounded-full bg-brand-light text-3xl">{t.avatar}</span>
                 <span className="mr-auto">
                   <span className="block text-lg font-semibold">
-                    {t.name} <span lang="te" className="font-normal text-slate-600">{t.name_te}</span>
+                    {t.name} <span lang="te" className="font-normal text-slate-600">{t.name_te}</span>{" "}
+                    <span lang="hi" className="font-normal text-slate-600">{t.name_hi}</span>
                   </span>
                   <span className="block text-sm text-slate-500">
                     {t.gender === "female" ? "Woman" : "Man"} · voice {voiceLabel(t.voice)} · order {t.position}
@@ -216,6 +223,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
                   <span className="flex flex-wrap gap-2">
                     <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=en`} label="English" />
                     <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=te`} label="Telugu" />
+                    <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=hi`} label="Hindi" />
                   </span>
                 )}
               </div>
@@ -248,6 +256,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
                       <span className="w-24 font-medium">{voiceLabel(v)}</span>
                       <PlayButton src={`/api/tutor/audio?kind=voice&voice=${v}&lang=en`} label="English" className="px-3 py-1" />
                       <PlayButton src={`/api/tutor/audio?kind=voice&voice=${v}&lang=te`} label="Telugu" className="px-3 py-1" />
+                      <PlayButton src={`/api/tutor/audio?kind=voice&voice=${v}&lang=hi`} label="Hindi" className="px-3 py-1" />
                     </li>
                   ))}
                 </ul>

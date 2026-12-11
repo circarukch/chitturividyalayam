@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { chapterNumberLabel } from "@/lib/chapter-label";
-import { LANG_LABEL, LANGS, type Lang } from "@/lib/tutors";
+import { LANG_LABEL, LANG_NAME_EN, LANGS, type Lang } from "@/lib/tutors";
 import { Field, input, primaryBtn } from "./admin-ui";
 
 export type PickerGrade = {
@@ -76,7 +76,7 @@ export function LessonPreviewPicker({ grades, tutors }: { grades: PickerGrade[];
           {subject?.chapters.map((c) => (
             <option key={c.id} value={c.id}>
               {chapterNumberLabel(c)}: {c.title}
-              {c.ready.length ? ` ✓ lesson ready (${c.ready.map((l) => (l === "en" ? "English" : "Telugu")).join(", ")})` : ""}
+              {c.ready.length ? ` ✓ lesson ready (${c.ready.map((l) => LANG_NAME_EN[l]).join(", ")})` : ""}
             </option>
           ))}
         </select>
@@ -84,7 +84,7 @@ export function LessonPreviewPicker({ grades, tutors }: { grades: PickerGrade[];
       <Field label="Language" className="sm:col-span-2">
         <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} className={input}>
           {LANGS.map((l) => (
-            <option key={l} value={l}>{LANG_LABEL[l]}</option>
+            <option key={l} value={l}>{LANG_NAME_EN[l]}{l === "en" ? "" : ` (${LANG_LABEL[l]})`}</option>
           ))}
         </select>
       </Field>

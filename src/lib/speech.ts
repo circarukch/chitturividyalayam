@@ -68,7 +68,7 @@ function splitLong(p: string): string[] {
 }
 
 /** A "Think" question the tutor asks mid-lesson, e.g. "> **Think:** Why is 16 a square number?" */
-const THINK = /^(?:Think|ఆలోచించండి)\s*:/;
+const THINK = /^(?:Think|ఆలోచించండి|सोचिए)\s*:/;
 
 /** True when a piece ends with a question for the student, so the player stops and lets them think. */
 export const endsWithThink = (piece: string) => THINK.test(piece.slice(piece.lastIndexOf("\u2063") + 1));

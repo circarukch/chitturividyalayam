@@ -1,5 +1,5 @@
 import "server-only";
-import type { Lang } from "@/lib/tutors";
+import { LANG_CODE, type Lang } from "@/lib/tutors";
 import { createServiceClient } from "@/lib/supabase/admin";
 
 const SARVAM_URL = "https://api.sarvam.ai/text-to-speech";
@@ -17,7 +17,7 @@ async function synthesize(text: string, voice: string, lang: Lang): Promise<Uint
       text,
       model: TTS_MODEL,
       speaker: voice,
-      language_code: lang === "te" ? "te-IN" : "en-IN",
+      language_code: LANG_CODE[lang],
       pace: 0.95,
       speech_sample_rate: 24000,
       output_audio_codec: "mp3",

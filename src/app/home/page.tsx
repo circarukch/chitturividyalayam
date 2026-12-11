@@ -51,7 +51,7 @@ export default async function StudentHome() {
                 {chosen ? tutor.name : "Choose who explains your lessons"}
               </span>
               <span className="block text-sm text-white/90">
-                {chosen ? "Open any chapter and your tutor will explain it, in English or Telugu." : "Hear each tutor's voice and pick the one you like."}
+                {chosen ? "Open any chapter and your tutor will explain it, in English, Telugu or Hindi." : "Hear each tutor's voice and pick the one you like."}
               </span>
             </span>
             <span className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-dark">

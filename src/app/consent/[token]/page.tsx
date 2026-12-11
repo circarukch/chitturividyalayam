@@ -101,7 +101,7 @@ export default async function ConsentPage({ params, searchParams }: PageProps<"/
 
         <h2 className="mt-5 font-semibold">What the site does</h2>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-700">
-          <li>Study materials and lessons for each chapter, in English or Telugu.</li>
+          <li>Study materials and lessons for each chapter, in English, Telugu or Hindi.</li>
           <li>
             AI tutors (computer programs, not people) explain chapters out loud and answer study questions. Every question is
             checked for safety, and school staff can read them.

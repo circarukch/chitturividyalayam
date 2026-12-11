@@ -5,9 +5,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEv
 import { Markdown } from "./Markdown";
 import { useSpeech } from "./useSpeech";
 import { endsWithThink, pieceText, speechPieces } from "@/lib/speech";
-import { LANG_LABEL, LANGS, type Lang } from "@/lib/tutors";
+import { isLang, LANG_CODE, LANG_LABEL, LANGS, tutorName, type Lang } from "@/lib/tutors";
 
-export type TutorCard = { id: string; name: string; name_te: string; avatar: string; gender: "female" | "male" };
+export type TutorCard = { id: string; name: string; name_te: string; name_hi: string; avatar: string; gender: "female" | "male" };
 
 type Status = "idle" | "writing" | "done" | "error";
 type Answer = { id: string | null; question: string; text: string; status: Status; error?: string };
@@ -78,7 +78,10 @@ const langStore = {
       window.removeEventListener("storage", cb);
     };
   },
-  get: (): Lang => (localStorage.getItem("cv-lang") === "te" ? "te" : "en"),
+  get: (): Lang => {
+    const l = localStorage.getItem("cv-lang");
+    return isLang(l) ? l : "en";
+  },
   set(l: Lang) {
     localStorage.setItem("cv-lang", l);
     window.dispatchEvent(new Event(LANG_EVENT));
@@ -123,7 +126,7 @@ export function TutorLesson({
     if (initialLang) langStore.set(initialLang);
   }, [initialLang]);
 
-  const name = lang === "te" && tutor.name_te ? tutor.name_te : tutor.name;
+  const name = tutorName(tutor, lang);
   const lesson = lessons[lang];
   const pieces = useMemo(() => (lesson && status !== "writing" ? speechPieces(lesson) : []), [lesson, status]);
   const lessonUrls = useMemo(
@@ -190,7 +193,7 @@ export function TutorLesson({
     }
     stop();
     const r = new Rec();
-    r.lang = lang === "te" ? "te-IN" : "en-IN";
+    r.lang = LANG_CODE[lang];
     r.interimResults = true;
     const before = question ? `${question.trim()} ` : "";
     r.onresult = (ev) => {
@@ -338,7 +341,13 @@ export function TutorLesson({
                 {lessonPlaying && speech.thinking ? (
                   <div lang={lang} className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
                     <p className="font-semibold">
-                      🤔 {lang === "te" ? "ఆలోచించండి! సమాధానం అనుకున్నాక Continue నొక్కండి." : "Have a think! Press Continue when you have your answer."}
+                      🤔 {
+                        {
+                          en: "Have a think! Press Continue when you have your answer.",
+                          te: "ఆలోచించండి! సమాధానం అనుకున్నాక Continue నొక్కండి.",
+                          hi: "सोचिए! जवाब सोच लें तो Continue दबाइए।",
+                        }[lang]
+                      }
                     </p>
                     <p className="mt-1">{pieceText(pieces[speech.index]).split(/(?=Think:|ఆలోచించండి:)/).pop()}</p>
                   </div>
@@ -402,7 +411,7 @@ export function TutorLesson({
                 rows={2}
                 maxLength={1000}
                 lang={lang}
-                placeholder={lang === "te" ? "మీ సందేహం ఇక్కడ రాయండి…" : "Type your doubt here…"}
+                placeholder={{ en: "Type your doubt here…", te: "మీ సందేహం ఇక్కడ రాయండి…", hi: "अपना सवाल यहाँ लिखिए…" }[lang]}
                 className="min-w-0 flex-1 resize-none rounded-2xl border border-slate-300 px-4 py-2 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
               {canListen && (
