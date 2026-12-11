@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Markdown } from "./Markdown";
 import { useSpeech } from "./useSpeech";
 import { endsWithThink, pieceText, speechPieces } from "@/lib/speech";
@@ -93,8 +93,14 @@ export function TutorLesson({
   ready,
   hasMaterials,
   backHref,
+  initialLang,
+  preview,
 }: {
   backHref: string;
+  /** Opens in this language (from a link), instead of the last one used. */
+  initialLang?: Lang;
+  /** An admin listening from the Tutors tab. */
+  preview?: boolean;
   chapterId: string;
   tutor: TutorCard;
   saved: Partial<Record<Lang, string>>;
@@ -112,6 +118,10 @@ export function TutorLesson({
   const canListen = useSyncExternalStore(noSubscribe, () => Boolean(speechRecognition()), () => false);
   const rec = useRef<SpeechRec | null>(null);
   const { state: speech, toggle, stop } = useSpeech(rate);
+
+  useEffect(() => {
+    if (initialLang) langStore.set(initialLang);
+  }, [initialLang]);
 
   const name = lang === "te" && tutor.name_te ? tutor.name_te : tutor.name;
   const lesson = lessons[lang];
@@ -204,12 +214,15 @@ export function TutorLesson({
           {tutor.avatar}
         </span>
         <div className="mr-auto min-w-0">
-          <p className="text-sm text-white/80">Your AI tutor</p>
+          <p className="text-sm text-white/80">{preview ? "Admin preview: AI tutor" : "Your AI tutor"}</p>
           <p className="text-xl font-bold" lang={lang}>
             {name}
           </p>
-          <Link href={`/tutors?back=${encodeURIComponent(backHref)}`} className="text-sm text-white/90 underline">
-            Change tutor
+          <Link
+            href={preview ? "/admin/tutors" : `/tutors?back=${encodeURIComponent(backHref)}`}
+            className="text-sm text-white/90 underline"
+          >
+            {preview ? "Pick another lesson or tutor" : "Change tutor"}
           </Link>
         </div>
         <div role="group" aria-label="Lesson language" className="flex rounded-full bg-white/15 p-1">
