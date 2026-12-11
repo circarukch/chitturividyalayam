@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { decide } from "@/app/actions/admin";
 import { AdminNav } from "@/components/AdminNav";
 import { TopBar } from "@/components/TopBar";
 import { AdminDetailsEditor } from "@/components/AdminDetailsEditor";
+import { StatusChanger } from "@/components/StatusChanger";
 import { Field, input, Notice } from "@/components/admin-ui";
 import { adminSendConsentEmail, recordConsent } from "@/app/actions/consent";
 import { hasConsent, latestConsents, RELATIONS, relationLabel, type Consent } from "@/lib/consent";
@@ -119,25 +119,12 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                       {s.decided_at && ` · decided ${dateFmt.format(new Date(s.decided_at))}`}
                     </span>
                   </span>
-                  <form action={decide} className="flex gap-2">
-                    <input type="hidden" name="id" value={s.id} />
-                    <input type="hidden" name="tab" value={s.status} />
-                    {s.status !== "approved" &&
-                      (hasConsent(consents.get(s.id)) ? (
-                        <button name="decision" value="approve" className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
-                          Approve
-                        </button>
-                      ) : (
-                        <span className="rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-500" title="A parent must give consent first">
-                          Approve (needs parent consent)
-                        </span>
-                      ))}
-                    {s.status !== "rejected" && (
-                      <button name="decision" value="reject" className="rounded-full border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">
-                        {s.status === "approved" ? "Remove access" : "Reject"}
-                      </button>
-                    )}
-                  </form>
+                  <StatusChanger
+                    id={s.id}
+                    status={s.status}
+                    name={s.student_name ?? s.email}
+                    canApprove={hasConsent(consents.get(s.id))}
+                  />
                 </div>
 
                 {hasDetails(s) ? (
