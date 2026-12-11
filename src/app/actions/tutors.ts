@@ -1,0 +1,77 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { canLearn } from "@/lib/access";
+import { createClient, getProfile } from "@/lib/supabase/server";
+import { ALL_VOICES, isLang } from "@/lib/tutors";
+
+const text = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max);
+
+function done(path: string, message?: string): never {
+  revalidatePath("/", "layout");
+  redirect(message ? `${path}${path.includes("?") ? "&" : "?"}msg=${encodeURIComponent(message)}` : path);
+}
+
+async function adminClient() {
+  const me = await getProfile();
+  if (me?.role !== "admin") redirect("/");
+  return createClient();
+}
+
+const PAGE = "/admin/tutors";
+
+/** Adds a tutor, or edits one when an id is given. */
+export async function saveTutor(fd: FormData) {
+  const supabase = await adminClient();
+  const id = text(fd, "id", 36);
+  const gender = text(fd, "gender", 10);
+  const voice = text(fd, "voice", 60);
+  const row = {
+    name: text(fd, "name", 60),
+    name_te: text(fd, "name_te", 60),
+    gender: gender === "male" ? "male" : "female",
+    voice: ALL_VOICES.includes(voice) ? voice : "kavitha",
+    intro_en: text(fd, "intro_en", 500),
+    intro_te: text(fd, "intro_te", 500),
+    avatar: text(fd, "avatar", 16) || "🧑‍🏫",
+    active: fd.get("active") === "on",
+    position: Number.parseInt(text(fd, "position", 4), 10) || 0,
+  };
+  if (!row.name) done(PAGE, "The tutor's name can't be empty.");
+  const { error } = id
+    ? await supabase.from("tutors").update(row).eq("id", id)
+    : await supabase.from("tutors").insert(row);
+  if (error) console.error("saveTutor failed", error);
+  done(PAGE, error ? "Couldn't save the tutor. Please try again." : `Saved ${row.name}.`);
+}
+
+export async function deleteTutor(fd: FormData) {
+  const supabase = await adminClient();
+  const { error } = await supabase.from("tutors").delete().eq("id", text(fd, "id", 36));
+  if (error) console.error("deleteTutor failed", error);
+  done(PAGE, error ? "Couldn't delete the tutor." : "Tutor deleted. Students who had picked them get the first tutor instead.");
+}
+
+/** A student (or admin) picks their tutor. */
+export async function chooseTutor(fd: FormData) {
+  const me = await getProfile();
+  if (!me || !canLearn(me)) redirect("/");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("choose_tutor", { p_tutor: text(fd, "tutor_id", 36) });
+  if (error) console.error("chooseTutor failed", error);
+  const back = text(fd, "back", 300);
+  done(back.startsWith("/") && !back.startsWith("//") ? back : "/tutors", error ? "Couldn't pick that tutor. Please try again." : undefined);
+}
+
+/** Admins throw away a chapter's saved lesson so the tutor writes it again (e.g. after new files). */
+export async function rewriteLesson(fd: FormData) {
+  const supabase = await adminClient();
+  const chapterId = text(fd, "chapter_id", 36);
+  const lang = text(fd, "lang", 2);
+  const back = text(fd, "back", 300);
+  if (!isLang(lang)) done(back || PAGE);
+  const { error } = await supabase.from("lessons").delete().eq("chapter_id", chapterId).eq("lang", lang);
+  if (error) console.error("rewriteLesson failed", error);
+  done(back.startsWith("/") ? back : PAGE, error ? "Couldn't clear the lesson." : "The tutor will write this lesson again the next time it's opened.");
+}

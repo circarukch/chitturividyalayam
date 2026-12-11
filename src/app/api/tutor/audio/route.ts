@@ -1,0 +1,87 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { fingerprint, speechPieces } from "@/lib/speech";
+import { createClient } from "@/lib/supabase/server";
+import { speechUrl } from "@/lib/tts";
+import { getTutor, json, learner, savedLesson, setup } from "@/lib/tutor-server";
+import { ALL_VOICES, isLang, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
+
+export const maxDuration = 60;
+
+/**
+ * Plays one piece of a tutor's speech: sends the browser to a short-lived link to the recording,
+ * recording it first if this is the first time anyone has asked for it.
+ *
+ *   ?kind=lesson&chapter=…&lang=en&tutor=…&part=0
+ *   ?kind=answer&id=…&part=0
+ *   ?kind=intro&tutor=…&lang=te
+ *   ?kind=voice&voice=kavitha&lang=en   (admins, to try a voice)
+ */
+export async function GET(request: NextRequest) {
+  const me = await learner();
+  if (!me) return json({ error: "login-required" }, 401);
+  if (!setup.voice || !setup.storage) return json({ error: "not-configured" }, 503);
+
+  const q = request.nextUrl.searchParams;
+  const part = Math.max(0, Number.parseInt(q.get("part") ?? "0", 10) || 0);
+  const lang = q.get("lang");
+
+  let text: string | undefined;
+  let voice: string | undefined;
+  let path: string | undefined;
+  let speakLang: Lang = isLang(lang) ? lang : "en";
+
+  switch (q.get("kind")) {
+    case "lesson": {
+      const chapter = q.get("chapter") ?? "";
+      const tutor = await getTutor(q.get("tutor") ?? "");
+      if (!tutor || !isLang(lang)) break;
+      const body = await savedLesson(chapter, lang);
+      if (!body) break;
+      text = speechPieces(body)[part];
+      voice = tutor.voice;
+      path = `lessons/${chapter}/${lang}/${fingerprint(body)}/${voice}/${part}.mp3`;
+      break;
+    }
+    case "answer": {
+      const id = q.get("id") ?? "";
+      if (!/^[0-9a-f-]{36}$/i.test(id)) break;
+      const supabase = await createClient();
+      const { data } = await supabase
+        .from("tutor_questions")
+        .select("answer, lang, tutor_id")
+        .eq("id", id)
+        .maybeSingle<{ answer: string; lang: Lang; tutor_id: string | null }>();
+      const tutor = data?.tutor_id ? await getTutor(data.tutor_id) : null;
+      if (!data?.answer || !tutor) break;
+      text = speechPieces(data.answer)[part];
+      voice = tutor.voice;
+      speakLang = data.lang;
+      path = `answers/${id}/${fingerprint(data.answer)}/${voice}/${part}.mp3`;
+      break;
+    }
+    case "intro": {
+      const tutor = await getTutor(q.get("tutor") ?? "");
+      if (!tutor) break;
+      text = tutorIntro(tutor, speakLang);
+      voice = tutor.voice;
+      path = `intros/${voice}/${speakLang}/${fingerprint(text)}.mp3`;
+      break;
+    }
+    case "voice": {
+      const v = q.get("voice") ?? "";
+      if (me.role !== "admin" || !ALL_VOICES.includes(v)) break;
+      text = VOICE_SAMPLE[speakLang];
+      voice = v;
+      path = `voices/${voice}/${speakLang}-${fingerprint(text)}.mp3`;
+      break;
+    }
+  }
+  if (!text || !voice || !path) return json({ error: "not-found" }, 404);
+
+  try {
+    return NextResponse.redirect(await speechUrl(path, text, voice, speakLang), { headers: { "Cache-Control": "private, max-age=3000" } });
+  } catch (err) {
+    console.error("speech failed", err);
+    return json({ error: "voice-failed" }, 502);
+  }
+}

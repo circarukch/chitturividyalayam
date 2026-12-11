@@ -9,7 +9,7 @@ import { getCurriculum, gradeLabel, type Grade, type GradeWithSubjects, type Sub
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { uploadOptions } from "@/lib/upload-options";
 
-export const metadata: Metadata = { title: "Subjects & study materials" };
+export const metadata: Metadata = { title: "Subjects & Chapters" };
 
 function GradeFields({ g, nextPosition }: { g?: Grade; nextPosition: number }) {
   return (
@@ -90,7 +90,7 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/admin
       <TopBar email={me.email} label="Admin" />
       <AdminNav current="/admin/curriculum" />
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold sm:text-3xl">Subjects & study materials</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">Subjects & Chapters</h1>
         <p className="mt-1 text-slate-600">
           Everything is filed by grade: pick a grade, then its subjects, chapters and files. Changes show to students straight away.
         </p>

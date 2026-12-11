@@ -1,0 +1,260 @@
+import type { Metadata } from "next";
+import { deleteTutor, saveTutor } from "@/app/actions/tutors";
+import { AdminNav } from "@/components/AdminNav";
+import { dangerBtn, Field, ghostBtn, input, Notice, primaryBtn } from "@/components/admin-ui";
+import { PlayButton } from "@/components/PlayButton";
+import { TopBar } from "@/components/TopBar";
+import { createClient, requireProfile } from "@/lib/supabase/server";
+import { setup } from "@/lib/tutor-server";
+import { TUTOR_COLUMNS, VOICES, voiceLabel, type Tutor } from "@/lib/tutors";
+
+export const metadata: Metadata = { title: "Tutors" };
+
+function TutorFields({ t, nextPosition }: { t?: Tutor; nextPosition: number }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-6">
+      {t && <input type="hidden" name="id" value={t.id} />}
+      <Field label="Name (English)" className="sm:col-span-2">
+        <input name="name" required maxLength={60} defaultValue={t?.name} className={input} />
+      </Field>
+      <Field label="Name (Telugu)" className="sm:col-span-2">
+        <input name="name_te" lang="te" maxLength={60} defaultValue={t?.name_te} className={input} />
+      </Field>
+      <Field label="Picture (emoji)">
+        <input name="avatar" maxLength={16} defaultValue={t?.avatar ?? "🧑‍🏫"} className={input} />
+      </Field>
+      <Field label="Order">
+        <input name="position" type="number" min={0} max={999} defaultValue={t?.position ?? nextPosition} className={input} />
+      </Field>
+      <Field label="Tutor is a" className="sm:col-span-2">
+        <select name="gender" defaultValue={t?.gender ?? "female"} className={input}>
+          <option value="female">Woman</option>
+          <option value="male">Man</option>
+        </select>
+      </Field>
+      <Field label="Voice" className="sm:col-span-2">
+        <select name="voice" defaultValue={t?.voice ?? "kavitha"} className={input}>
+          {VOICES.map((g) => (
+            <optgroup key={g.group} label={g.group}>
+              {g.voices.map((v) => (
+                <option key={v} value={v}>{voiceLabel(v)}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </Field>
+      <label className="flex items-end gap-2 pb-2 sm:col-span-2">
+        <input type="checkbox" name="active" defaultChecked={t?.active ?? true} className="size-5" />
+        <span className="text-sm font-medium">Students can choose this tutor</span>
+      </label>
+      <Field label="Hello message (English)" className="sm:col-span-3">
+        <textarea name="intro_en" rows={3} maxLength={500} defaultValue={t?.intro_en} className={input} />
+      </Field>
+      <Field label="Hello message (Telugu)" className="sm:col-span-3">
+        <textarea name="intro_te" lang="te" rows={3} maxLength={500} defaultValue={t?.intro_te} className={input} />
+      </Field>
+    </div>
+  );
+}
+
+function SetupItem({ ok, label, hint }: { ok: boolean; label: string; hint: string }) {
+  return (
+    <li className="flex gap-2">
+      <span aria-hidden>{ok ? "✅" : "⚠️"}</span>
+      <span>
+        <span className="font-medium">{label}</span>
+        {!ok && <span className="block text-slate-600">{hint}</span>}
+      </span>
+    </li>
+  );
+}
+
+type Question = {
+  id: string;
+  question: string;
+  answer: string;
+  lang: string;
+  flag: "off_topic" | "unsafe" | "distress" | null;
+  created_at: string;
+  profiles: { email: string } | null;
+  chapters: { title_en: string } | null;
+};
+const Q_COLS = "id, question, answer, lang, flag, created_at, profiles(email), chapters(title_en)";
+const FLAG_LABEL = {
+  distress: { text: "May need help", cls: "bg-red-100 text-red-800" },
+  unsafe: { text: "Unsafe, refused", cls: "bg-amber-100 text-amber-900" },
+  off_topic: { text: "Off topic", cls: "bg-slate-100 text-slate-600" },
+} as const;
+/** Outside the component, so the lint rule against impure calls during render is satisfied. */
+const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+const when = (t: string) => new Date(t).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+
+function FlagBadge({ flag }: { flag: Question["flag"] }) {
+  if (!flag) return null;
+  const f = FLAG_LABEL[flag];
+  return <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${f.cls}`}>{f.text}</span>;
+}
+
+export default async function AdminTutorsPage({ searchParams }: PageProps<"/admin/tutors">) {
+  const me = await requireProfile((p) => p.role === "admin");
+  const { msg } = await searchParams;
+  const supabase = await createClient();
+  const since = daysAgo(30);
+  const [{ data }, { data: qs }, { data: flagged }] = await Promise.all([
+    supabase.from("tutors").select(TUTOR_COLUMNS).order("position").order("name").returns<Tutor[]>(),
+    supabase
+      .from("tutor_questions")
+      .select(Q_COLS)
+      .order("created_at", { ascending: false })
+      .limit(20)
+      .returns<Question[]>(),
+    supabase
+      .from("tutor_questions")
+      .select(Q_COLS)
+      .in("flag", ["distress", "unsafe"])
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(50)
+      .returns<Question[]>(),
+  ]);
+  const tutors = data ?? [];
+  const next = Math.max(0, ...tutors.map((t) => t.position)) + 1;
+  const allSet = setup.ai && setup.voice && setup.storage;
+  const voiceOn = setup.voice && setup.storage;
+
+  return (
+    <div className="min-h-dvh bg-slate-50">
+      <TopBar email={me.email} label="Admin" />
+      <AdminNav current="/admin/tutors" />
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        <h1 className="text-2xl font-bold sm:text-3xl">Tutors</h1>
+        <p className="mt-1 text-slate-600">
+          AI tutors explain each chapter to students, out loud, in English or Telugu, using the files uploaded in Subjects &amp;
+          Chapters. Students pick the tutor they like.
+        </p>
+        <Notice msg={msg} />
+
+        {!!flagged?.length && (
+          <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">
+            <h2 className="font-semibold text-red-900">⚠️ Needs attention: {flagged.length} message{flagged.length > 1 ? "s" : ""} in the last 30 days</h2>
+            <p className="text-sm text-red-900/80">
+              The safety check stopped these. &quot;May need help&quot; means a student may be upset or unsafe: they were given
+              helpline numbers and told to talk to a trusted adult. Please follow up with the student or their parent.
+            </p>
+            <ul className="mt-3 divide-y divide-red-100 rounded-xl bg-white">
+              {flagged.map((q) => (
+                <li key={q.id} className="p-3">
+                  <p lang={q.lang} className="font-medium">
+                    {q.question}
+                    <FlagBadge flag={q.flag} />
+                  </p>
+                  <p className="text-sm text-slate-500">
+                    {q.profiles?.email} · {q.chapters?.title_en} · {when(q.created_at)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {!allSet && (
+          <ul className="mt-6 space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm">
+            <li className="font-semibold">Setup still needed (Vercel › Settings › Environment Variables, then redeploy):</li>
+            <SetupItem ok={setup.storage} label="SUPABASE_SECRET_KEY" hint="Lets the site save lessons and recordings." />
+            <SetupItem ok={setup.ai} label="ANTHROPIC_API_KEY" hint="Claude writes the lessons and answers questions." />
+            <SetupItem ok={setup.voice} label="SARVAM_API_KEY" hint="Sarvam AI gives the tutors their voices." />
+          </ul>
+        )}
+
+        <ul className="mt-6 grid gap-4">
+          {tutors.map((t) => (
+            <li key={t.id} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div className="flex flex-wrap items-center gap-4">
+                <span aria-hidden className="grid size-14 place-items-center rounded-full bg-brand-light text-3xl">{t.avatar}</span>
+                <span className="mr-auto">
+                  <span className="block text-lg font-semibold">
+                    {t.name} <span lang="te" className="font-normal text-slate-600">{t.name_te}</span>
+                  </span>
+                  <span className="block text-sm text-slate-500">
+                    {t.gender === "female" ? "Woman" : "Man"} · voice {voiceLabel(t.voice)} · order {t.position}
+                    {!t.active && " · hidden from students"}
+                  </span>
+                </span>
+                {voiceOn && (
+                  <span className="flex flex-wrap gap-2">
+                    <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=en`} label="English" />
+                    <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=te`} label="Telugu" />
+                  </span>
+                )}
+              </div>
+              <details className="mt-3">
+                <summary className={`inline-block ${ghostBtn}`}>Edit tutor</summary>
+                <form action={saveTutor} className="mt-3 rounded-xl bg-slate-50 p-4">
+                  <TutorFields t={t} nextPosition={next} />
+                  <button className={`mt-3 ${primaryBtn}`}>Save</button>
+                </form>
+                <form action={deleteTutor} className="mt-3">
+                  <input type="hidden" name="id" value={t.id} />
+                  <button className={dangerBtn}>Delete tutor</button>
+                </form>
+              </details>
+            </li>
+          ))}
+          {!tutors.length && <li className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">No tutors yet. Add one below.</li>}
+        </ul>
+
+        {voiceOn && (
+          <section className="mt-10">
+            <h2 className="text-lg font-semibold">Try the voices</h2>
+            <p className="mb-3 text-sm text-slate-600">Hear each voice before giving it to a tutor.</p>
+            {VOICES.map((g) => (
+              <details key={g.group} className="mb-2 rounded-2xl border border-slate-200 bg-white p-4">
+                <summary className="cursor-pointer font-semibold">{g.group}</summary>
+                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {g.voices.map((v) => (
+                    <li key={v} className="flex flex-wrap items-center gap-2">
+                      <span className="w-24 font-medium">{voiceLabel(v)}</span>
+                      <PlayButton src={`/api/tutor/audio?kind=voice&voice=${v}&lang=en`} label="English" className="px-3 py-1" />
+                      <PlayButton src={`/api/tutor/audio?kind=voice&voice=${v}&lang=te`} label="Telugu" className="px-3 py-1" />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </section>
+        )}
+
+        <h2 className="mt-10 mb-3 text-lg font-semibold">Add a tutor</h2>
+        <form action={saveTutor} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+          <TutorFields nextPosition={next} />
+          <button className={`mt-4 ${primaryBtn}`}>Add tutor</button>
+        </form>
+
+        <h2 className="mt-10 mb-3 text-lg font-semibold">Latest questions students asked</h2>
+        {!qs?.length ? (
+          <p className="text-slate-600">No questions yet.</p>
+        ) : (
+          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+            {qs.map((q) => (
+              <li key={q.id} className="p-4">
+                <p lang={q.lang} className="font-medium">
+                  {q.question}
+                  <FlagBadge flag={q.flag} />
+                </p>
+                <p className="text-sm text-slate-500">
+                  {q.profiles?.email} · {q.chapters?.title_en} · {when(q.created_at)}
+                </p>
+                {q.answer && (
+                  <details className="mt-1 text-sm">
+                    <summary className="cursor-pointer text-brand">Tutor&apos;s answer</summary>
+                    <p lang={q.lang} className="mt-1 whitespace-pre-line text-slate-700">{q.answer}</p>
+                  </details>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </div>
+  );
+}

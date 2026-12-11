@@ -49,6 +49,26 @@ update public.profiles set role = 'admin', status = 'approved'
 where email = 'you@example.com';
 ```
 
+## AI voice tutors
+
+Admins add tutors under **Admin › Tutors** (name, Telugu name, voice, hello message). Students pick
+one at `/tutors`. On any chapter page the tutor writes a full lesson from the files uploaded for that
+chapter (English or Telugu, the student's choice), reads it aloud, and answers typed or spoken questions.
+
+- **Lessons** are written once per chapter and language by Claude (`claude-opus-5-5`) and saved in
+  `lessons`, so every student after the first gets them instantly. Admins can have one rewritten
+  from the chapter page after uploading new files.
+- **Voices** come from [Sarvam AI](https://www.sarvam.ai) (Bulbul v3, Indian English and Telugu).
+  Each spoken piece is recorded once and kept in the private `tutor-audio` bucket.
+- **Study material text** is read out of each PDF the first time a tutor needs it (scanned pages and
+  old Telugu fonts are read by Claude instead) and saved in `materials.content_text`.
+- Students can ask 40 questions a day. Questions are saved in `tutor_questions`; admins see the latest
+  on the Tutors tab.
+
+Needs three server-only environment variables in Vercel (see `.env.example`): `SUPABASE_SECRET_KEY`,
+`ANTHROPIC_API_KEY`, `SARVAM_API_KEY`. Without them the site still works and the Tutors tab lists
+what is missing. Database: `supabase/migrations/0006_tutors.sql`.
+
 ## Logo and colours
 
 The school logo is `public/logo.png` (cut out of the original JPG as a circle with a see-through

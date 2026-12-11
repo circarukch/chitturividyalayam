@@ -2,7 +2,8 @@ import Link from "next/link";
 
 const LINKS = [
   { href: "/admin", label: "Student sign-ups" },
-  { href: "/admin/curriculum", label: "Subjects & study materials" },
+  { href: "/admin/curriculum", label: "Subjects & Chapters" },
+  { href: "/admin/tutors", label: "Tutors" },
 ] as const;
 
 export function AdminNav({ current }: { current: (typeof LINKS)[number]["href"] }) {
