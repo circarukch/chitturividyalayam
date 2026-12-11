@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getChapter } from "@/lib/curriculum";
+import { chapterNumberLabel } from "@/lib/chapter-label";
+import { getChapter, getSubject } from "@/lib/curriculum";
 import { createClient, getProfile } from "@/lib/supabase/server";
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -17,6 +18,51 @@ async function checkPlace(gradeId: string, chapterId: string) {
   return null;
 }
 export type UploadTicket = { path: string; token: string } | { error: string };
+
+export type NewChapter = { part: number | null; number: number; title_en: string; title_te: string };
+
+/**
+ * Step 0 of an upload: use the chosen chapter, or add the new chapter to the subject first.
+ * A new chapter can't reuse the number of one the subject already has.
+ */
+export async function prepareChapter(input: {
+  gradeId: string;
+  subjectId: string;
+  chapterId?: string;
+  newChapter?: NewChapter;
+}): Promise<{ chapterId: string } | { error: string }> {
+  const me = await getProfile();
+  if (me?.role !== "admin") return { error: "Only admins can upload." };
+  const subject = await getSubject(input.subjectId);
+  if (!subject || subject.grade_id !== input.gradeId) return { error: "Pick the grade, then one of its subjects." };
+
+  if (!input.newChapter) {
+    if (!subject.chapters.some((c) => c.id === input.chapterId)) return { error: "Pick a chapter, or choose \"New chapter\"." };
+    return { chapterId: input.chapterId! };
+  }
+
+  const n = input.newChapter;
+  const part = n.part && n.part > 0 && n.part <= 9 ? Math.trunc(n.part) : null;
+  const number = Math.trunc(n.number);
+  const title_en = n.title_en.trim().slice(0, 200);
+  if (!Number.isFinite(number) || number < 0 || number > 999) return { error: "Enter the chapter number." };
+  if (!title_en) return { error: "Enter the chapter name." };
+  const same = subject.chapters.find((c) => (c.part ?? null) === part && c.number === number);
+  if (same) return { error: `${chapterNumberLabel(same)} already exists ("${same.title_en}"). Pick it from the chapter list instead.` };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("chapters")
+    .insert({ subject_id: subject.id, part, number, title_en, title_te: n.title_te.trim().slice(0, 200) })
+    .select("id")
+    .single();
+  if (error || !data) {
+    console.error("prepareChapter insert failed", error);
+    return { error: "Couldn't add the chapter. Please try again." };
+  }
+  revalidatePath("/", "layout");
+  return { chapterId: data.id };
+}
 
 /** Step 1 of an upload: an admin gets a one-time link to send the file straight to storage. */
 export async function startUpload({ gradeId, chapterId, fileName, size }: Upload): Promise<UploadTicket> {

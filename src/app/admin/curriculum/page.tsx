@@ -138,7 +138,8 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/admin
           <p className="mt-6 text-slate-600">Add a grade first.</p>
         ) : (
           <>
-            <h2 className="mt-10 mb-3 text-lg font-semibold">Upload a study material</h2>
+            <h2 className="mt-10 text-lg font-semibold">Upload a chapter</h2>
+            <p className="mb-3 text-sm text-slate-600">Pick the subject, name the chapter (or pick one already added), and attach the file.</p>
             <UploadMaterialForm key={grade.id} grades={uploadOptions(curriculum)} defaultGrade={grade.id} />
 
             <h2 className="mt-10 mb-3 text-lg font-semibold">{grade.name} subjects</h2>
