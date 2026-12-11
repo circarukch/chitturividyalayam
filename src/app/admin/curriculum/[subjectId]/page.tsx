@@ -20,16 +20,16 @@ function ChapterFields({ subjectId, c, nextNumber, nextPart }: { subjectId: stri
     <div className="grid gap-3 sm:grid-cols-6">
       <input type="hidden" name="subject_id" value={subjectId} />
       {c && <input type="hidden" name="id" value={c.id} />}
-      <Field label="Part (optional)">
+      <Field label="Book part (optional)">
         <input name="part" type="number" min={0} max={9} defaultValue={(c ? c.part : nextPart) ?? ""} placeholder="—" className={input} />
       </Field>
       <Field label="Chapter no.">
         <input name="number" type="number" min={0} max={999} required defaultValue={c?.number ?? nextNumber} className={input} />
       </Field>
-      <Field label="Title (English)" className="sm:col-span-4">
+      <Field label="Chapter name" className="sm:col-span-4">
         <input name="title_en" required maxLength={200} defaultValue={c?.title_en} className={input} />
       </Field>
-      <Field label="Title (Telugu)" className="sm:col-span-6">
+      <Field label="Chapter name in Telugu (optional)" className="sm:col-span-6">
         <input name="title_te" lang="te" maxLength={200} defaultValue={c?.title_te} className={input} />
       </Field>
     </div>
@@ -73,10 +73,11 @@ export default async function SubjectChaptersPage({ params, searchParams }: Page
         <p lang="te" className="mt-1 text-slate-600">{subject.name_te}</p>
         <Notice msg={msg} />
 
-        <h2 className="mt-8 mb-3 text-lg font-semibold">Upload a study material</h2>
+        <h2 className="mt-8 text-lg font-semibold">Upload a chapter</h2>
+        <p className="mb-3 text-sm text-slate-600">Name a new chapter, or pick one already added, and attach the file.</p>
         <UploadMaterialForm grades={uploadOptions(curriculum)} defaultGrade={subject.grade_id} defaultSubject={subject.id} />
 
-        <h2 className="mt-10 mb-3 text-lg font-semibold">Chapters</h2>
+        <h2 className="mt-10 mb-3 text-lg font-semibold">Chapters and their files</h2>
         <ol className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
           {subject.chapters.map((c) => (
             <li key={c.id} className="p-4">
@@ -104,14 +105,16 @@ export default async function SubjectChaptersPage({ params, searchParams }: Page
               </details>
             </li>
           ))}
-          {!subject.chapters.length && <li className="p-4 text-slate-600">No chapters yet. Add one below.</li>}
+          {!subject.chapters.length && <li className="p-4 text-slate-600">No chapters yet. Use Upload a chapter above to add the first one.</li>}
         </ol>
 
-        <h2 className="mt-10 mb-3 text-lg font-semibold">Add a chapter</h2>
-        <form action={saveChapter} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-          <ChapterFields subjectId={subject.id} nextNumber={nextNumber} nextPart={last?.part} />
-          <button className={`mt-4 ${primaryBtn}`}>Add chapter</button>
-        </form>
+        <details className="mt-8">
+          <summary className={`inline-block ${ghostBtn}`}>Add a chapter without a file</summary>
+          <form action={saveChapter} className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+            <ChapterFields subjectId={subject.id} nextNumber={nextNumber} nextPart={last?.part} />
+            <button className={`mt-4 ${primaryBtn}`}>Add chapter</button>
+          </form>
+        </details>
       </main>
     </div>
   );

@@ -11,7 +11,7 @@ export function uploadOptions(curriculum: GradeWithSubjects[]): GradeOption[] {
     subjects: g.subjects.map((s) => ({
       id: s.id,
       name: s.name_en,
-      chapters: s.chapters.map((c) => ({ id: c.id, label: `${chapterNumberLabel(c)}: ${c.title_en}` })),
+      chapters: s.chapters.map((c) => ({ id: c.id, part: c.part, number: c.number, label: `${chapterNumberLabel(c)}: ${c.title_en}` })),
     })),
   }));
 }
