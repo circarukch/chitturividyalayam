@@ -20,7 +20,7 @@ export function AdminDetailsEditor({ id, values }: { id: string; values: Partial
               name={f.name}
               required
               maxLength={f.max}
-              type={f.name === "parent_mobile" ? "tel" : "text"}
+              type={f.name === "parent_mobile" ? "tel" : f.name === "parent_email" ? "email" : "text"}
               defaultValue={values[f.name] ?? ""}
               className={input}
             />

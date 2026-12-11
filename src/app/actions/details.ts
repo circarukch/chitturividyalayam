@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { checkDetails, ID_MAX_BYTES, ID_TYPES } from "@/lib/student-details";
+import { emailConsentLink, hasConsent, latestConsents } from "@/lib/consent";
+import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 
 const BUCKET = "school-ids";
 
@@ -33,6 +35,8 @@ export async function saveMyDetails(input: Record<string, string>): Promise<{ er
   const checked = checkDetails(input);
   if ("error" in checked) return checked;
   const v = checked.values;
+  if (v.parent_email === me.email.toLowerCase())
+    return { error: "Please enter your parent's own email, not the one you log in with." };
   const path = input.school_id_path || null;
   if (path && !path.startsWith(`${me.id}/`)) return { error: "Please upload the ID card again." };
 
@@ -53,6 +57,22 @@ export async function saveMyDetails(input: Record<string, string>): Promise<{ er
   }
   // The old ID card isn't needed once a new one replaces it.
   if (oldPath) await supabase.storage.from(BUCKET).remove([oldPath]);
+
+  // The parent's email is kept by the server, then the consent link is emailed to it
+  // the first time, or when the email changes, unless a parent already agreed.
+  if (isServiceConfigured) {
+    const db = createServiceClient();
+    const { data: before } = await db
+      .from("profiles")
+      .select("parent_email, consent_email_sent_at")
+      .eq("id", me.id)
+      .single<{ parent_email: string | null; consent_email_sent_at: string | null }>();
+    const changed = before?.parent_email !== v.parent_email;
+    if (changed) await db.from("profiles").update({ parent_email: v.parent_email }).eq("id", me.id);
+    if ((changed || !before?.consent_email_sent_at) && !hasConsent((await latestConsents([me.id])).get(me.id))) {
+      await emailConsentLink(me.id);
+    }
+  }
   revalidatePath("/pending");
   revalidatePath("/admin");
   return {};

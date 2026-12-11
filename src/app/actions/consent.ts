@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { CONSENT_VERSION, RELATIONS } from "@/lib/consent";
+import { CONSENT_VERSION, emailConsentLink, hasConsent, latestConsents, RELATIONS, type SendResult } from "@/lib/consent";
+import { normalizeEmail } from "@/lib/student-details";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/supabase/server";
 
@@ -19,10 +20,10 @@ async function studentByToken(token: string) {
   if (!isUuid(token) || !isServiceConfigured) return null;
   const { data } = await createServiceClient()
     .from("profiles")
-    .select("id, status")
+    .select("id, status, parent_email")
     .eq("consent_token", token)
     .eq("role", "student")
-    .maybeSingle<{ id: string; status: string }>();
+    .maybeSingle<{ id: string; status: string; parent_email: string | null }>();
   return data;
 }
 
@@ -30,7 +31,7 @@ async function studentByToken(token: string) {
 export async function giveConsent(fd: FormData) {
   const token = text(fd, "token", 36);
   const student = await studentByToken(token);
-  if (!student) back(token, "error", "This link isn't valid any more. Please ask your child to send it again.");
+  if (!student) back(token, "error", "This link isn't valid any more. Please ask your child to send it again from their account.");
 
   const parentName = text(fd, "parent_name", 100);
   const relation = text(fd, "relation", 20);
@@ -48,6 +49,7 @@ export async function giveConsent(fd: FormData) {
     relation,
     method: "online",
     consent_version: CONSENT_VERSION,
+    parent_email: student.parent_email,
     ip: (h.get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 64) || null,
     user_agent: (h.get("user-agent") ?? "").slice(0, 300) || null,
   });
@@ -112,4 +114,38 @@ export async function recordConsent(fd: FormData) {
   });
   if (error) console.error("recording consent failed", error);
   done(error ? "Couldn't save the consent. Please try again." : `Parent consent recorded for ${parentName}.`);
+}
+
+/** A student emails the consent link to their parent, optionally changing the parent's email first. */
+export async function sendConsentEmail(_prev: SendResult, fd: FormData): Promise<SendResult> {
+  const me = await getProfile();
+  if (me?.role !== "student") return { error: "Please log in again." };
+  if (!isServiceConfigured) return { error: "Email isn't set up on the site yet. Please contact the school." };
+  if (hasConsent((await latestConsents([me.id])).get(me.id))) return { error: "Your parent has already given consent." };
+  const email = normalizeEmail(String(fd.get("parent_email") ?? ""));
+  if (!email) return { error: "Please enter your parent's email address." };
+  if (email === me.email.toLowerCase()) return { error: "Please enter your parent's own email, not the one you log in with." };
+
+  const { error } = await createServiceClient().from("profiles").update({ parent_email: email }).eq("id", me.id);
+  if (error) {
+    console.error("saving parent email failed", error);
+    return { error: "Couldn't save the email. Please try again." };
+  }
+  const sent = await emailConsentLink(me.id);
+  revalidatePath("/pending");
+  revalidatePath("/home");
+  revalidatePath("/admin");
+  return sent;
+}
+
+/** An admin emails the consent link to the parent again. */
+export async function adminSendConsentEmail(fd: FormData) {
+  const me = await getProfile();
+  if (me?.role !== "admin") redirect("/");
+  const tab = text(fd, "tab", 20);
+  const studentId = text(fd, "student_id", 36);
+  const sent = isUuid(studentId) ? await emailConsentLink(studentId, true) : { error: "Couldn't find this student." };
+  revalidatePath("/admin");
+  const msg = sent.sentTo ? `Consent email sent to ${sent.sentTo}.` : sent.error ?? "Couldn't send the email.";
+  redirect(`/admin?${tab && tab !== "pending" ? `tab=${tab}&` : ""}msg=${encodeURIComponent(msg)}`);
 }

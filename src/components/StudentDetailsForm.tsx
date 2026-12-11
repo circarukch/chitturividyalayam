@@ -67,7 +67,9 @@ export function StudentDetailsForm({
             disabled={busy}
             {...(f.name === "parent_mobile"
               ? { type: "tel", inputMode: "tel" as const, placeholder: "10-digit mobile number" }
-              : { type: "text" })}
+              : f.name === "parent_email"
+                ? { type: "email", inputMode: "email" as const, placeholder: "We email the consent link here" }
+                : { type: "text" })}
             className={field}
           />
         </label>

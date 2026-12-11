@@ -3,6 +3,7 @@ export type StudentDetails = {
   student_name: string | null;
   parent_name: string | null;
   parent_mobile: string | null;
+  parent_email: string | null;
   school_name: string | null;
   school_id_path: string | null;
   school_id_name: string | null;
@@ -10,12 +11,13 @@ export type StudentDetails = {
 };
 
 export const DETAIL_COLUMNS =
-  "student_name, parent_name, parent_mobile, school_name, school_id_path, school_id_name, details_updated_at";
+  "student_name, parent_name, parent_mobile, parent_email, school_name, school_id_path, school_id_name, details_updated_at";
 
 export const TEXT_FIELDS = [
   { name: "student_name", label: "Student name", max: 100, autoComplete: "name" },
   { name: "parent_name", label: "Parent name", max: 100, autoComplete: "off" },
   { name: "parent_mobile", label: "Parent mobile number", max: 20, autoComplete: "tel" },
+  { name: "parent_email", label: "Parent email", max: 254, autoComplete: "off" },
   { name: "school_name", label: "Current school name", max: 150, autoComplete: "organization" },
 ] as const;
 
@@ -44,12 +46,21 @@ export function checkDetails(form: FormData | Record<string, unknown>): { values
     String((form instanceof FormData ? form.get(k) : form[k]) ?? "").replace(/\s+/g, " ").trim();
   const values = Object.fromEntries(TEXT_FIELDS.map((f) => [f.name, get(f.name).slice(0, f.max)])) as DetailsInput;
   for (const f of TEXT_FIELDS) {
-    if (f.name !== "parent_mobile" && values[f.name].length < 2) return { error: `Please enter the ${f.label.toLowerCase()}.` };
+    if (f.name !== "parent_mobile" && f.name !== "parent_email" && values[f.name].length < 2) return { error: `Please enter the ${f.label.toLowerCase()}.` };
   }
   const mobile = normalizeMobile(values.parent_mobile);
   if (!mobile) return { error: "Please enter the parent's 10-digit mobile number (add + and the country code if outside India)." };
   values.parent_mobile = mobile;
+  const email = normalizeEmail(values.parent_email);
+  if (!email) return { error: "Please enter the parent's email address. We send them the consent link there." };
+  values.parent_email = email;
   return { values };
+}
+
+/** Lower-case and trimmed, or null when it doesn't look like an email address. */
+export function normalizeEmail(raw: string): string | null {
+  const s = raw.replace(/\s+/g, "").toLowerCase();
+  return s.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s) ? s : null;
 }
 
 /** Shows 9876543210 as 98765 43210. */
