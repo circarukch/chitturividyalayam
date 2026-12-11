@@ -12,7 +12,7 @@ import { rewriteLesson } from "@/app/actions/tutors";
 import { LESSON_TAG } from "@/lib/ai/client";
 import { TutorLesson } from "@/components/TutorLesson";
 import { getTutor, myTutor, setup } from "@/lib/tutor-server";
-import { isLang, LANG_LABEL, type Lang } from "@/lib/tutors";
+import { isLang, LANG_NAME_EN, type Lang } from "@/lib/tutors";
 
 export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]/[chapterId]">): Promise<Metadata> {
   return { title: (await getChapter((await params).chapterId))?.chapter.title_en ?? "Chapter" };
@@ -65,7 +65,7 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
           <TutorLesson
             key={tutor.id}
             chapterId={chapter.id}
-            tutor={{ id: tutor.id, name: tutor.name, name_te: tutor.name_te, avatar: tutor.avatar, gender: tutor.gender }}
+            tutor={{ id: tutor.id, name: tutor.name, name_te: tutor.name_te, name_hi: tutor.name_hi, avatar: tutor.avatar, gender: tutor.gender }}
             saved={saved}
             ready={{ ai: setup.ai && setup.storage, voice: setup.voice && setup.storage }}
             hasMaterials={materials.length > 0}
@@ -83,7 +83,7 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
                 <input type="hidden" name="lang" value={l.lang} />
                 <input type="hidden" name="back" value={here} />
                 <button className="rounded-full border border-slate-300 px-3 py-1 font-semibold hover:bg-slate-50">
-                  Rewrite {LANG_LABEL[l.lang]}
+                  Rewrite {LANG_NAME_EN[l.lang]}
                 </button>
               </form>
             ))}

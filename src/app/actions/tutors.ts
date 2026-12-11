@@ -30,10 +30,12 @@ export async function saveTutor(fd: FormData) {
   const row = {
     name: text(fd, "name", 60),
     name_te: text(fd, "name_te", 60),
+    name_hi: text(fd, "name_hi", 60),
     gender: gender === "male" ? "male" : "female",
     voice: ALL_VOICES.includes(voice) ? voice : "kavitha",
     intro_en: text(fd, "intro_en", 500),
     intro_te: text(fd, "intro_te", 500),
+    intro_hi: text(fd, "intro_hi", 500),
     avatar: text(fd, "avatar", 16) || "🧑‍🏫",
     active: fd.get("active") === "on",
     position: Number.parseInt(text(fd, "position", 4), 10) || 0,

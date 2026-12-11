@@ -5,7 +5,7 @@ import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { escapeHtml, isEmailConfigured, sendEmail } from "@/lib/email";
 
 /** Change this when the consent wording changes, so each record says which wording was agreed to. */
-export const CONSENT_VERSION = "2026-12-11";
+export const CONSENT_VERSION = "2026-12-11.2";
 
 export type Relation = "mother" | "father" | "guardian";
 export const RELATIONS: { value: Relation; en: string; te: string }[] = [

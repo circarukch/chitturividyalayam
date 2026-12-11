@@ -53,12 +53,12 @@ where email = 'you@example.com';
 
 Admins add tutors under **Admin › Tutors** (name, Telugu name, voice, hello message). Students pick
 one at `/tutors`. On any chapter page the tutor writes a full lesson from the files uploaded for that
-chapter (English or Telugu, the student's choice), reads it aloud, and answers typed or spoken questions.
+chapter (English, Telugu or Hindi, the student's choice), reads it aloud, and answers typed or spoken questions.
 
 - **Lessons** are written once per chapter and language by Claude (`claude-opus-5-5`) and saved in
   `lessons`, so every student after the first gets them instantly. Admins can have one rewritten
   from the chapter page after uploading new files.
-- **Voices** come from [Sarvam AI](https://www.sarvam.ai) (Bulbul v3, Indian English and Telugu).
+- **Voices** come from [Sarvam AI](https://www.sarvam.ai) (Bulbul v3, Indian English, Telugu and Hindi).
   Each spoken piece is recorded once and kept in the private `tutor-audio` bucket.
 - **Study material text** is read out of each PDF the first time a tutor needs it (scanned pages and
   old Telugu fonts are read by Claude instead) and saved in `materials.content_text`.

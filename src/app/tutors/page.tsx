@@ -27,8 +27,9 @@ export default async function TutorsPage({ searchParams }: PageProps<"/tutors">)
         </Link>
         <h1 className="mt-3 text-2xl font-bold sm:text-3xl">Choose your AI tutor</h1>
         <p lang="te" className="mt-1 text-slate-600">మీకు నచ్చిన AI ట్యూటర్‌ను ఎంచుకోండి</p>
+        <p lang="hi" className="text-slate-600">अपनी पसंद का AI ट्यूटर चुनिए</p>
         <p className="mt-2 text-slate-600">
-          Your tutor explains every chapter to you{voice ? " out loud" : ""}, in English or Telugu, and answers your questions.
+          Your tutor explains every chapter to you{voice ? " out loud" : ""}, in English, Telugu or Hindi, and answers your questions.
           You can change your tutor any time.
         </p>
         <Notice msg={msg} />
@@ -59,18 +60,22 @@ export default async function TutorsPage({ searchParams }: PageProps<"/tutors">)
                   </span>
                   <div>
                     <p className="text-xl font-bold">{t.name}</p>
-                    <p lang="te" className="text-slate-600">{t.name_te}</p>
+                    <p className="text-slate-600">
+                      <span lang="te">{t.name_te}</span> {t.name_hi && <span lang="hi">· {t.name_hi}</span>}
+                    </p>
                     <p className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">🤖 AI tutor</p>
                     {mine && <p className="mt-1 text-sm font-semibold text-brand">✓ Your tutor</p>}
                   </div>
                 </div>
                 <p className="mt-4 text-slate-700">{tutorIntro(t, "en")}</p>
                 <p lang="te" className="mt-2 text-slate-600">{tutorIntro(t, "te")}</p>
+                <p lang="hi" className="mt-2 text-slate-600">{tutorIntro(t, "hi")}</p>
                 <div className="mt-auto flex flex-wrap gap-2 pt-5">
                   {voice && (
                     <>
                       <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=en`} label="Hear in English" />
                       <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=te`} label="తెలుగులో వినండి" />
+                      <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=hi`} label="हिन्दी में सुनिए" />
                     </>
                   )}
                   {!mine && (
