@@ -2,19 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
+import { Notice } from "@/components/admin-ui";
 import { chapterNumberLabel } from "@/lib/chapter-label";
 import { getChapter } from "@/lib/curriculum";
 import { canLearn } from "@/lib/access";
 import { fileIcon, fileSize, MATERIAL_COLUMNS, type Material } from "@/lib/materials";
 import { createClient, requireProfile } from "@/lib/supabase/server";
+import { rewriteLesson } from "@/app/actions/tutors";
+import { TutorLesson } from "@/components/TutorLesson";
+import { myTutor, setup } from "@/lib/tutor-server";
+import { LANG_LABEL, type Lang } from "@/lib/tutors";
 
 export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]/[chapterId]">): Promise<Metadata> {
   return { title: (await getChapter((await params).chapterId))?.chapter.title_en ?? "Chapter" };
 }
 
-export default async function ChapterPage({ params }: PageProps<"/learn/[subjectId]/[chapterId]">) {
+export default async function ChapterPage({ params, searchParams }: PageProps<"/learn/[subjectId]/[chapterId]">) {
   const me = await requireProfile(canLearn);
   const p = await params;
+  const { msg } = await searchParams;
   const found = await getChapter(p.chapterId);
   if (!found || found.subject.id !== p.subjectId) notFound();
   const { subject, chapter } = found;
@@ -27,6 +33,14 @@ export default async function ChapterPage({ params }: PageProps<"/learn/[subject
     .order("created_at", { ascending: true })
     .returns<Material[]>();
   const materials = data ?? [];
+  const { tutor } = await myTutor(me);
+  const { data: lessonRows } = await supabase
+    .from("lessons")
+    .select("lang, body")
+    .eq("chapter_id", chapter.id)
+    .returns<{ lang: Lang; body: string }[]>();
+  const saved = Object.fromEntries((lessonRows ?? []).map((l) => [l.lang, l.body]));
+  const here = `/learn/${subject.id}/${chapter.id}`;
 
   return (
     <div className="min-h-dvh bg-slate-50">
@@ -40,6 +54,34 @@ export default async function ChapterPage({ params }: PageProps<"/learn/[subject
         </p>
         <h1 className="text-2xl font-bold sm:text-3xl">{chapter.title_en}</h1>
         <p lang="te" className="mt-1 text-lg text-slate-600">{chapter.title_te}</p>
+        <Notice msg={msg} />
+
+        {tutor && (
+          <TutorLesson
+            key={tutor.id}
+            chapterId={chapter.id}
+            tutor={{ id: tutor.id, name: tutor.name, name_te: tutor.name_te, avatar: tutor.avatar, gender: tutor.gender }}
+            saved={saved}
+            ready={{ ai: setup.ai && setup.storage, voice: setup.voice && setup.storage }}
+            hasMaterials={materials.length > 0}
+            backHref={here}
+          />
+        )}
+        {me.role === "admin" && (lessonRows ?? []).length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <span>Admin: uploaded new files? Have the tutor write the lesson again:</span>
+            {(lessonRows ?? []).map((l) => (
+              <form key={l.lang} action={rewriteLesson}>
+                <input type="hidden" name="chapter_id" value={chapter.id} />
+                <input type="hidden" name="lang" value={l.lang} />
+                <input type="hidden" name="back" value={here} />
+                <button className="rounded-full border border-slate-300 px-3 py-1 font-semibold hover:bg-slate-50">
+                  Rewrite {LANG_LABEL[l.lang]}
+                </button>
+              </form>
+            ))}
+          </div>
+        )}
 
         <h2 className="mt-8 mb-3 text-lg font-semibold">Study materials</h2>
         {!materials.length ? (

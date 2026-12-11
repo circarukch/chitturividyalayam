@@ -47,3 +47,38 @@ body {
     background: linear-gradient(to bottom, var(--stops));
   }
 }
+
+/* Tutor lessons: readable Markdown on every screen size. */
+.lesson h2 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-brand-dark);
+}
+.lesson h3 {
+  margin: 1.25rem 0 0.4rem;
+  font-weight: 700;
+}
+.lesson p,
+.lesson ul,
+.lesson ol {
+  margin: 0.6rem 0;
+}
+.lesson ul {
+  list-style: disc;
+  padding-left: 1.4rem;
+}
+.lesson ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+.lesson li {
+  margin: 0.25rem 0;
+}
+.lesson strong {
+  color: #0f172a;
+}
+.lesson hr {
+  margin: 1.25rem 0;
+  border-color: #e2e8f0;
+}
