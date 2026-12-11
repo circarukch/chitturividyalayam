@@ -3,6 +3,8 @@ import Link from "next/link";
 import { LogoutButton } from "@/components/LogoutButton";
 import { SplitScreen } from "@/components/SplitScreen";
 import { StudentDetailsForm } from "@/components/StudentDetailsForm";
+import { ConsentEmailForm } from "@/components/ConsentEmailForm";
+import { hasConsent, latestConsents, relationLabel } from "@/lib/consent";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { DETAIL_COLUMNS, formatMobile, hasDetails, type StudentDetails } from "@/lib/student-details";
 
@@ -37,6 +39,7 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
             student_name: details.student_name ?? "",
             parent_name: details.parent_name ?? "",
             parent_mobile: details.parent_mobile ?? "",
+            parent_email: details.parent_email ?? "",
             school_name: details.school_name ?? "",
           }}
         />
@@ -45,10 +48,18 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
     );
   }
 
+  const [{ data: sentRow }, consents] = await Promise.all([
+    supabase.from("profiles").select("consent_email_sent_at").eq("id", profile.id).single<{ consent_email_sent_at: string | null }>(),
+    latestConsents([profile.id]),
+  ]);
+  const consent = consents.get(profile.id);
+  const consented = hasConsent(consent);
+
   const rows = [
     ["Student name", details.student_name],
     ["Parent name", details.parent_name],
     ["Parent mobile", formatMobile(details.parent_mobile)],
+    ["Parent email", details.parent_email],
     ["Current school", details.school_name],
   ];
 
@@ -61,6 +72,28 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
           ? "Your sign-up wasn't approved. If a detail was wrong, edit it below to send it for approval again, or contact the school."
           : "Thanks for signing up. An admin will check your details soon. Log in again later to see if it's approved."}
       </p>
+      <section
+        className={`mt-6 rounded-2xl border p-4 ${consented ? "border-green-200 bg-green-50" : "border-orange-200 bg-orange-50"}`}
+      >
+        {consented && consent ? (
+          <p className="font-semibold text-green-900">
+            ✅ Parent consent given by {consent.parent_name} ({relationLabel(consent.relation).toLowerCase()})
+          </p>
+        ) : (
+          <>
+            <p className="font-semibold text-accent-dark">Next: ask your parent to give consent</p>
+            <p className="mt-1 text-sm text-slate-700">
+              {consent?.withdrawn_at
+                ? "Your parent withdrew their consent. Ask them to open the link in the email again if they want you to use the site."
+                : "Because you are under 18, a parent or guardian must agree before you can use the site. We email them a link to read and agree."}
+            </p>
+            <p lang="te" className="mt-1 text-sm text-slate-600">
+              మీ తల్లిదండ్రుల ఈమెయిల్‌కు అనుమతి లింక్ పంపాము. దయచేసి ఈమెయిల్ చూసి అనుమతి ఇవ్వమని అడగండి.
+            </p>
+            <ConsentEmailForm email={details.parent_email ?? null} sentAt={sentRow?.consent_email_sent_at ?? null} />
+          </>
+        )}
+      </section>
       <dl className="mt-6 divide-y divide-slate-200 rounded-2xl border border-slate-200 text-sm">
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 px-4 py-2.5">

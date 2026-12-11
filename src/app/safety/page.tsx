@@ -29,7 +29,9 @@ export default function SafetyPage() {
         <Section title="Who can use the site">
           <p>
             The site is for school students. Each student signs up with a parent&apos;s name and mobile number and a photo of their
-            school ID card. A member of school staff checks every sign-up before the student can use the site.
+            school ID card. A parent or guardian then gives consent, through a private link the student sends them or by
+            telling the school directly, and can withdraw it at any time from the same link. A member of school staff checks
+            every sign-up, and the student can use the site only after both.
           </p>
         </Section>
 
