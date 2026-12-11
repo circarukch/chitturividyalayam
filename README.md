@@ -69,6 +69,16 @@ Needs three server-only environment variables in Vercel (see `.env.example`): `S
 `ANTHROPIC_API_KEY`, `SARVAM_API_KEY`. Without them the site still works and the Tutors tab lists
 what is missing. Database: `supabase/migrations/0006_tutors.sql`.
 
+## Parent consent
+
+Students are under 18, so a parent or guardian must agree before a student can be approved
+(India's DPDP Act; Anthropic's guidelines for services used by minors). After sign-up the student
+sends their parent a private link (`/consent/<code>`) by WhatsApp, SMS or copy-paste. The parent reads
+what the site does and keeps, confirms they are the parent and 18 or older, and agrees. They can
+withdraw at the same link, which pauses the student's access. Admins can also record consent given by
+phone or in person. Every consent is kept in `parent_consents` with when, how and which wording
+(`CONSENT_VERSION` in `src/lib/consent.ts`). Database: `supabase/migrations/0007_parent_consent.sql`.
+
 ## Logo and colours
 
 The school logo is `public/logo.png` (cut out of the original JPG as a circle with a see-through

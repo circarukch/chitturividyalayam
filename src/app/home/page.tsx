@@ -4,6 +4,9 @@ import { TopBar } from "@/components/TopBar";
 import { getCurriculum, gradeLabel } from "@/lib/curriculum";
 import { requireProfile } from "@/lib/supabase/server";
 import { myTutor } from "@/lib/tutor-server";
+import { ConsentShare } from "@/components/ConsentShare";
+import { consentMessage, consentUrl, hasConsent, latestConsents, whatsappNumber } from "@/lib/consent";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -11,10 +14,34 @@ export default async function StudentHome() {
   const profile = await requireProfile((p) => p.role === "student" && p.status === "approved");
   const [curriculum, { tutor, chosen }] = await Promise.all([getCurriculum(), myTutor(profile)]);
   const grades = curriculum.filter((g) => g.subjects.length);
+  // Students approved before parent consent existed are asked to send the link too.
+  const consented = hasConsent((await latestConsents([profile.id])).get(profile.id));
+  let consentLink: { url: string; mobile: string | null; name: string | null } | null = null;
+  if (!consented) {
+    const { data } = await (await createClient())
+      .from("profiles")
+      .select("consent_token, parent_mobile, student_name")
+      .eq("id", profile.id)
+      .single<{ consent_token: string; parent_mobile: string | null; student_name: string | null }>();
+    if (data) consentLink = { url: await consentUrl(data.consent_token), mobile: data.parent_mobile, name: data.student_name };
+  }
   return (
     <div className="min-h-dvh bg-slate-50">
       <TopBar email={profile.email} />
       <main className="mx-auto max-w-5xl px-4 py-8">
+        {consentLink && (
+          <section className="mb-6 rounded-2xl border border-orange-200 bg-orange-50 p-4">
+            <p className="font-semibold text-accent-dark">Please ask your parent to give consent</p>
+            <p className="mt-1 text-sm text-slate-700">
+              Because you are under 18, a parent or guardian needs to agree that you can use this site. Send them this link:
+            </p>
+            <ConsentShare
+              url={consentLink.url}
+              whatsapp={whatsappNumber(consentLink.mobile)}
+              message={consentMessage(consentLink.name ?? "Your child", consentLink.url)}
+            />
+          </section>
+        )}
         {tutor && (
           <Link
             href="/tutors?back=/home"
