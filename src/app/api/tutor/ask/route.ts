@@ -1,4 +1,5 @@
 import { streamAnswer } from "@/lib/ai/tutor";
+import { checkQuestion, safeReply } from "@/lib/ai/safety";
 import { streamToResponse } from "@/lib/ai/stream-response";
 import { chapterMaterials } from "@/lib/material-text";
 import { createServiceClient } from "@/lib/supabase/admin";
@@ -34,14 +35,24 @@ export async function POST(request: Request) {
     if ((count ?? 0) >= DAILY_QUESTIONS) return json({ error: "daily-limit" }, 429);
   }
 
+  // Students are children: screen the question first. Unsafe or worrying questions get a fixed,
+  // safe reply (never a generated one), and admins see them flagged on the Tutors tab.
+  const flag = await checkQuestion(question);
+  const fixed = flag === "unsafe" || flag === "distress" ? safeReply(flag, lang) : null;
+
   const { data: row, error } = await db
     .from("tutor_questions")
-    .insert({ user_id: me.id, chapter_id: chapterId, tutor_id: tutor.id, lang, question })
+    .insert({ user_id: me.id, chapter_id: chapterId, tutor_id: tutor.id, lang, question, flag, answer: fixed ?? "" })
     .select("id")
     .single<{ id: string }>();
   if (error || !row) {
     console.error("saving question failed", error);
     return json({ error: "failed" }, 500);
+  }
+  if (fixed) {
+    return new Response(fixed, {
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Question-Id": row.id },
+    });
   }
 
   const materials = await chapterMaterials(chapterId);

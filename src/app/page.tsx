@@ -18,6 +18,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         </p>
       )}
       <AuthForm />
+      <p className="mt-8 text-center text-xs text-slate-500">
+        <a href="/safety" className="underline">Student safety and AI tutors</a>
+      </p>
     </SplitScreen>
   );
 }

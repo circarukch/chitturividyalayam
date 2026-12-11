@@ -69,19 +69,52 @@ function SetupItem({ ok, label, hint }: { ok: boolean; label: string; hint: stri
   );
 }
 
-type Question = { id: string; question: string; lang: string; created_at: string; profiles: { email: string } | null; chapters: { title_en: string } | null };
+type Question = {
+  id: string;
+  question: string;
+  answer: string;
+  lang: string;
+  flag: "off_topic" | "unsafe" | "distress" | null;
+  created_at: string;
+  profiles: { email: string } | null;
+  chapters: { title_en: string } | null;
+};
+const Q_COLS = "id, question, answer, lang, flag, created_at, profiles(email), chapters(title_en)";
+const FLAG_LABEL = {
+  distress: { text: "May need help", cls: "bg-red-100 text-red-800" },
+  unsafe: { text: "Unsafe, refused", cls: "bg-amber-100 text-amber-900" },
+  off_topic: { text: "Off topic", cls: "bg-slate-100 text-slate-600" },
+} as const;
+/** Outside the component, so the lint rule against impure calls during render is satisfied. */
+const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+const when = (t: string) => new Date(t).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+
+function FlagBadge({ flag }: { flag: Question["flag"] }) {
+  if (!flag) return null;
+  const f = FLAG_LABEL[flag];
+  return <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${f.cls}`}>{f.text}</span>;
+}
 
 export default async function AdminTutorsPage({ searchParams }: PageProps<"/admin/tutors">) {
   const me = await requireProfile((p) => p.role === "admin");
   const { msg } = await searchParams;
   const supabase = await createClient();
-  const [{ data }, { data: qs }] = await Promise.all([
+  const since = daysAgo(30);
+  const [{ data }, { data: qs }, { data: flagged }] = await Promise.all([
     supabase.from("tutors").select(TUTOR_COLUMNS).order("position").order("name").returns<Tutor[]>(),
     supabase
       .from("tutor_questions")
-      .select("id, question, lang, created_at, profiles(email), chapters(title_en)")
+      .select(Q_COLS)
       .order("created_at", { ascending: false })
       .limit(20)
+      .returns<Question[]>(),
+    supabase
+      .from("tutor_questions")
+      .select(Q_COLS)
+      .in("flag", ["distress", "unsafe"])
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(50)
       .returns<Question[]>(),
   ]);
   const tutors = data ?? [];
@@ -100,6 +133,29 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
           Chapters. Students pick the tutor they like.
         </p>
         <Notice msg={msg} />
+
+        {!!flagged?.length && (
+          <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">
+            <h2 className="font-semibold text-red-900">⚠️ Needs attention: {flagged.length} message{flagged.length > 1 ? "s" : ""} in the last 30 days</h2>
+            <p className="text-sm text-red-900/80">
+              The safety check stopped these. &quot;May need help&quot; means a student may be upset or unsafe: they were given
+              helpline numbers and told to talk to a trusted adult. Please follow up with the student or their parent.
+            </p>
+            <ul className="mt-3 divide-y divide-red-100 rounded-xl bg-white">
+              {flagged.map((q) => (
+                <li key={q.id} className="p-3">
+                  <p lang={q.lang} className="font-medium">
+                    {q.question}
+                    <FlagBadge flag={q.flag} />
+                  </p>
+                  <p className="text-sm text-slate-500">
+                    {q.profiles?.email} · {q.chapters?.title_en} · {when(q.created_at)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {!allSet && (
           <ul className="mt-6 space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm">
@@ -181,10 +237,19 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
           <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
             {qs.map((q) => (
               <li key={q.id} className="p-4">
-                <p lang={q.lang} className="font-medium">{q.question}</p>
-                <p className="text-sm text-slate-500">
-                  {q.profiles?.email} · {q.chapters?.title_en} · {new Date(q.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                <p lang={q.lang} className="font-medium">
+                  {q.question}
+                  <FlagBadge flag={q.flag} />
                 </p>
+                <p className="text-sm text-slate-500">
+                  {q.profiles?.email} · {q.chapters?.title_en} · {when(q.created_at)}
+                </p>
+                {q.answer && (
+                  <details className="mt-1 text-sm">
+                    <summary className="cursor-pointer text-brand">Tutor&apos;s answer</summary>
+                    <p lang={q.lang} className="mt-1 whitespace-pre-line text-slate-700">{q.answer}</p>
+                  </details>
+                )}
               </li>
             ))}
           </ul>

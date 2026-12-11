@@ -93,6 +93,9 @@ create table if not exists public.tutor_questions (
   answer text not null default '',
   created_at timestamptz not null default now()
 );
+-- Questions the safety check flagged: off_topic, unsafe (got a fixed refusal) or distress (got
+-- helpline numbers). Admins see these first on the Tutors tab.
+alter table public.tutor_questions add column if not exists flag text check (flag in ('off_topic', 'unsafe', 'distress'));
 create index if not exists tutor_questions_user_idx on public.tutor_questions (user_id, created_at desc);
 
 alter table public.tutor_questions enable row level security;

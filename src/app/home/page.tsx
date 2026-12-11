@@ -22,7 +22,7 @@ export default async function StudentHome() {
           >
             <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-white/95 text-3xl">{tutor.avatar}</span>
             <span className="mr-auto">
-              <span className="block text-sm text-white/80">{chosen ? "Your tutor" : "Pick your tutor"}</span>
+              <span className="block text-sm text-white/80">{chosen ? "Your AI tutor" : "Pick your AI tutor"}</span>
               <span className="block text-lg font-bold">
                 {chosen ? tutor.name : "Choose who explains your lessons"}
               </span>

@@ -25,13 +25,24 @@ export default async function TutorsPage({ searchParams }: PageProps<"/tutors">)
         <Link href={back} className="text-sm text-brand hover:underline">
           ← Back
         </Link>
-        <h1 className="mt-3 text-2xl font-bold sm:text-3xl">Choose your tutor</h1>
-        <p lang="te" className="mt-1 text-slate-600">మీకు నచ్చిన ట్యూటర్‌ను ఎంచుకోండి</p>
+        <h1 className="mt-3 text-2xl font-bold sm:text-3xl">Choose your AI tutor</h1>
+        <p lang="te" className="mt-1 text-slate-600">మీకు నచ్చిన AI ట్యూటర్‌ను ఎంచుకోండి</p>
         <p className="mt-2 text-slate-600">
           Your tutor explains every chapter to you{voice ? " out loud" : ""}, in English or Telugu, and answers your questions.
           You can change your tutor any time.
         </p>
         <Notice msg={msg} />
+        <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-slate-700">
+          <p className="font-semibold">🤖 Our tutors are AI, not real people</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>They are computer programs that explain lessons. They can make mistakes, so check with your teacher.</li>
+            <li>Never share personal details such as your address, phone number, photos or passwords.</li>
+            <li>If anything upsets you or you feel unsafe, talk to a parent or teacher, or call Childline 1098.</li>
+          </ul>
+          <Link href="/safety" className="mt-2 inline-block font-semibold text-brand underline">
+            How we keep students safe
+          </Link>
+        </div>
 
         {!tutors.length && <p className="mt-6 text-slate-600">Tutors will appear here soon.</p>}
         <ul className="mt-6 grid gap-5 sm:grid-cols-2">
@@ -49,6 +60,7 @@ export default async function TutorsPage({ searchParams }: PageProps<"/tutors">)
                   <div>
                     <p className="text-xl font-bold">{t.name}</p>
                     <p lang="te" className="text-slate-600">{t.name_te}</p>
+                    <p className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">🤖 AI tutor</p>
                     {mine && <p className="mt-1 text-sm font-semibold text-brand">✓ Your tutor</p>}
                   </div>
                 </div>

@@ -197,13 +197,13 @@ export function TutorLesson({
   const lessonPlaying = speech.key === lessonKey;
 
   return (
-    <section className="mt-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-brand to-logo-sky p-5 text-white">
+    <section className="mt-8 rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center gap-4 rounded-t-3xl bg-gradient-to-r from-brand to-logo-sky p-5 text-white">
         <span aria-hidden className="grid size-16 place-items-center rounded-full bg-white/95 text-4xl shadow">
           {tutor.avatar}
         </span>
         <div className="mr-auto min-w-0">
-          <p className="text-sm text-white/80">Your tutor</p>
+          <p className="text-sm text-white/80">Your AI tutor</p>
           <p className="text-xl font-bold" lang={lang}>
             {name}
           </p>
@@ -226,6 +226,14 @@ export function TutorLesson({
           ))}
         </div>
       </div>
+
+      <p className="border-b border-slate-200 bg-slate-50 px-5 py-2 text-xs text-slate-600 sm:px-6">
+        🤖 {name} is an AI tutor (a computer program), not a real person. AI can make mistakes, so check with your teacher if
+        something seems wrong. Never share personal details like your address or phone number.{" "}
+        <Link href="/safety" className="underline">
+          Staying safe
+        </Link>
+      </p>
 
       <div className="p-5 sm:p-6">
         {!lesson && status !== "writing" && (
