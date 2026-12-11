@@ -5,6 +5,11 @@
   --color-brand-dark: #172f8a;
   --color-brand-light: #dbeafe;
   --color-accent: #f97316;
+  --color-accent-dark: #c2410c;
+  /* The three colours of the school logo, top to bottom. */
+  --color-logo-navy: #0b2ea3;
+  --color-logo-sky: #1e96e6;
+  --color-logo-orange: #f36a11;
   --font-sans: var(--font-noto-sans), var(--font-noto-telugu), system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
 }
@@ -30,4 +35,15 @@ body {
 :focus-visible {
   outline: 3px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Divider in the logo's colours: navy, sky blue and orange bands, in the logo's order from top to bottom. */
+.logo-divider {
+  --stops: var(--color-logo-navy) 0 30%, var(--color-logo-sky) 36% 64%, var(--color-logo-orange) 70% 100%;
+  background: linear-gradient(to right, var(--stops));
+}
+@media (width >= 48rem) {
+  .logo-divider {
+    background: linear-gradient(to bottom, var(--stops));
+  }
 }
