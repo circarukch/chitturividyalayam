@@ -68,6 +68,22 @@ function speechRecognition(): (new () => SpeechRec) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/** Browser storage, which private browsing or strict privacy settings can block. */
+function readStore(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeStore(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Blocked storage: the choice still lasts through the cookie below.
+  }
+}
+
 /** The lesson language is remembered on this device. */
 const LANG_EVENT = "cv-lang";
 const langStore = {
@@ -80,11 +96,11 @@ const langStore = {
     };
   },
   get: (): Lang => {
-    const l = localStorage.getItem("cv-lang");
+    const l = readStore("cv-lang");
     return isLang(l) ? l : "en";
   },
   set(l: Lang) {
-    localStorage.setItem("cv-lang", l);
+    writeStore("cv-lang", l);
     // Also kept for the server, so the next chapter's "Choose the language" starts on it.
     document.cookie = `cv-lang=${l}; path=/; max-age=31536000; samesite=lax`;
     window.dispatchEvent(new Event(LANG_EVENT));
@@ -410,9 +426,12 @@ export function TutorLesson({
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  // Enter sends, Shift+Enter adds a line. Not while a Telugu or Hindi keyboard is still
+                  // composing a word (its Enter only picks the word).
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                     e.preventDefault();
-                    e.currentTarget.form?.requestSubmit();
+                    // requestSubmit is missing before Safari 16, so press the form's own Send button instead.
+                    e.currentTarget.form?.querySelector<HTMLButtonElement>("button[type=submit]")?.click();
                   }
                 }}
                 rows={2}
@@ -431,7 +450,7 @@ export function TutorLesson({
                   {listening ? "Stop" : "Speak"}
                 </button>
               )}
-              <button className="h-11 shrink-0 rounded-full bg-brand px-5 font-semibold text-white hover:bg-brand-dark">Ask</button>
+              <button type="submit" className="h-11 shrink-0 rounded-full bg-brand px-5 font-semibold text-white hover:bg-brand-dark">Ask</button>
             </form>
           </div>
         )}
