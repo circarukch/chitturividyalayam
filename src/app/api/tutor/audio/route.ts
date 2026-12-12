@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { speechUrl, voiceProblemForAdmin } from "@/lib/tts";
 import { reportProblem } from "@/lib/tutor-status";
 import { getTutor, json, learner, savedLesson, setup } from "@/lib/tutor-server";
-import { ALL_VOICES, isLang, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
+import { ALL_VOICES, isLang, lessonGreeting, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
 
 export const maxDuration = 60;
 
@@ -15,6 +15,7 @@ export const maxDuration = 60;
  *   ?kind=lesson&chapter=…&lang=en&tutor=…&part=0
  *   ?kind=answer&id=…&part=0
  *   ?kind=intro&tutor=…&lang=te
+ *   ?kind=greeting&tutor=…&lang=te[&back=1]   (hello to the signed-in student by name, before a lesson)
  *   ?kind=voice&voice=kavitha&lang=en   (admins, to try a voice)
  */
 export async function GET(request: NextRequest) {
@@ -65,6 +66,15 @@ export async function GET(request: NextRequest) {
       text = tutorIntro(tutor, speakLang);
       voice = tutor.voice;
       path = `intros/${voice}/${speakLang}/${fingerprint(text)}.mp3`;
+      break;
+    }
+    case "greeting": {
+      const tutor = await getTutor(q.get("tutor") ?? "");
+      if (!tutor) break;
+      // The name comes from the login, never from the link.
+      text = lessonGreeting(tutor, speakLang, me.name, q.get("back") === "1");
+      voice = tutor.voice;
+      path = `greetings/${voice}/${speakLang}/${fingerprint(text)}.mp3`;
       break;
     }
     case "voice": {

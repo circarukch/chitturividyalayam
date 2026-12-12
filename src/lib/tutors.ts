@@ -57,6 +57,33 @@ export const tutorIntro = (t: Pick<Tutor, "intro_en" | "intro_te" | "intro_hi" |
     hi: `नमस्ते! मैं ${tutorName(t, "hi")} हूँ। चलो, साथ मिलकर सीखते हैं!`,
   }[lang];
 
+/**
+ * What the tutor says to the student before the lesson starts: hello by name the first time,
+ * welcome back when carrying on. Kept short, so its recording costs almost nothing; it is recorded
+ * once for each name, tutor and language, and shared by everyone with the same name.
+ */
+export function lessonGreeting(
+  t: Pick<Tutor, "name" | "name_te" | "name_hi" | "gender">,
+  lang: Lang,
+  studentName: string | null | undefined,
+  back: boolean,
+) {
+  const n = (studentName ?? "").replace(/[^\p{L}\p{M}\s.'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const to = n ? ` ${n}` : "";
+  const tn = tutorName(t, lang);
+  if (back)
+    return {
+      en: `Welcome back${n ? `, ${n}` : ""}! It's ${tn} again. Let's carry on from where we stopped.`,
+      te: `మళ్ళీ స్వాగతం${n ? `, ${n}` : ""}! నేను ${tn}. మనం ఆపిన చోటు నుంచి కొనసాగిద్దాం.`,
+      hi: `फिर से स्वागत है${n ? `, ${n}` : ""}! मैं ${tn} हूँ। चलिए, वहीं से आगे बढ़ते हैं जहाँ हम रुके थे।`,
+    }[lang];
+  return {
+    en: `Hello${to}! I'm ${tn}, your tutor. I'm so happy to learn with you today. Let's begin!`,
+    te: `నమస్తే${to}! నేను ${tn}, మీ ట్యూటర్‌ని. ఈ రోజు మీతో కలిసి నేర్చుకోవడం నాకు చాలా సంతోషం. మొదలుపెడదాం!`,
+    hi: `नमस्ते${to}! मैं ${tn} हूँ, ${t.gender === "male" ? "आपका" : "आपकी"} ट्यूटर। आज आपके साथ सीखकर मुझे बहुत खुशी होगी। चलिए, शुरू करते हैं!`,
+  }[lang];
+}
+
 export const VOICE_SAMPLE: Record<Lang, string> = {
   en: "Hello! Today we will learn why a square number always has an odd number of factors. Let's start with a small example.",
   te: "నమస్తే! ఈ రోజు మనం కిరణజన్య సంయోగక్రియ గురించి నేర్చుకుందాం. మొక్కలు తమ ఆహారాన్ని ఎలా తయారు చేసుకుంటాయో చూద్దాం.",
