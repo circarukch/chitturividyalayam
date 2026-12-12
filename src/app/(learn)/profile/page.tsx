@@ -4,7 +4,10 @@ import { ConsentEmailForm } from "@/components/ConsentEmailForm";
 import { AddStudentEmail } from "@/components/AddStudentEmail";
 import { hasConsent, latestConsents, relationLabel } from "@/lib/consent";
 import { findLoginTarget } from "@/lib/login-email";
+import { redirect } from "next/navigation";
+import { PreviewOff } from "@/components/PreviewBanner";
 import { createClient, requireProfile } from "@/lib/supabase/server";
+import { viewedFor } from "@/lib/view-as";
 import { DETAIL_COLUMNS, formatMobile, type StudentDetails } from "@/lib/student-details";
 
 export const metadata: Metadata = { title: "My profile" };
@@ -23,7 +26,11 @@ async function loginNote(email: string, accountEmail: string, myId: string): Pro
 
 /** A student sees everything the school has about them. Changes go through the school. */
 export default async function ProfilePage() {
-  const me = await requireProfile((p) => p.role === "student" && p.status === "approved");
+  const viewer = await requireProfile((p) => (p.role === "student" && p.status === "approved") || p.role === "admin");
+  // An admin sees the profile of the student they picked on View as.
+  const { preview, person } = await viewedFor("student", viewer);
+  if (preview && !person) redirect(`/admin/view-as?msg=${encodeURIComponent("Choose a particular student to see their profile.")}`);
+  const me = preview ? person! : viewer;
   const supabase = await createClient();
   const [{ data }, consents] = await Promise.all([
     supabase
@@ -58,7 +65,7 @@ export default async function ProfilePage() {
       title: "Student",
       rows: [
         ["Name", d.student_name ?? "Not given"],
-        ["Email", d.student_email ? emailRow(d.student_email, studentNote) : <AddStudentEmail key="add" />],
+        ["Email", d.student_email ? emailRow(d.student_email, studentNote) : preview ? "None yet (the student can add one here)" : <AddStudentEmail key="add" />],
         ["Current school", d.school_name ?? "Not given"],
         [
           "School ID card",
@@ -126,7 +133,11 @@ export default async function ProfilePage() {
       {!consented && (
         <section className="mt-6 rounded-2xl border border-orange-200 bg-orange-50 p-4">
           <p className="font-semibold text-accent-dark">Please ask your parent to give consent</p>
-          <ConsentEmailForm email={d.parent_email ?? null} sentAt={d.consent_email_sent_at ?? null} />
+          {preview ? (
+            <PreviewOff />
+          ) : (
+            <ConsentEmailForm email={d.parent_email ?? null} sentAt={d.consent_email_sent_at ?? null} />
+          )}
         </section>
       )}
 

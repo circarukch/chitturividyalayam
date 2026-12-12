@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { canLearn } from "@/lib/access";
 import { createClient, getProfile } from "@/lib/supabase/server";
 
 /** Opens a material through a short-lived private link, after checking who is asking. */
@@ -6,7 +7,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/mater
   const { id } = await params;
   const home = new URL("/", request.url);
   const me = await getProfile();
-  if (!me || (me.role !== "admin" && me.status !== "approved")) return NextResponse.redirect(home);
+  if (!me || !canLearn(me)) return NextResponse.redirect(home);
 
   const supabase = await createClient();
   const { data: material } = await supabase.from("materials").select("file_path, file_name").eq("id", id).maybeSingle();

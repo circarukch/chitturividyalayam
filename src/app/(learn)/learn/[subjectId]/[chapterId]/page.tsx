@@ -6,6 +6,7 @@ import { Notice } from "@/components/admin-ui";
 import { chapterNumberLabel } from "@/lib/chapter-label";
 import { getChapter } from "@/lib/curriculum";
 import { canLearn } from "@/lib/access";
+import { showAdminTools } from "@/lib/view-as";
 import { fileIcon, fileSize, MATERIAL_COLUMNS, type Material } from "@/lib/materials";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { rewriteLesson } from "@/app/actions/tutors";
@@ -22,6 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]
 
 export default async function ChapterPage({ params, searchParams }: PageProps<"/learn/[subjectId]/[chapterId]">) {
   const me = await requireProfile(canLearn);
+  const admin = await showAdminTools(me);
   const p = await params;
   const { msg, tutor: tutorParam, lang: langParam, preview: previewParam } = await searchParams;
   const supabase = await createClient();
@@ -92,7 +94,7 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
             preview={isPreview}
           />
         )}
-        {me.role === "admin" && (lessonRows ?? []).length > 0 && (
+        {admin && (lessonRows ?? []).length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
             <span>Admin: uploaded new files? Have the tutor write the lesson again:</span>
             {(lessonRows ?? []).map((l) => (
