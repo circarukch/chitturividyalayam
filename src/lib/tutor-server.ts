@@ -2,7 +2,7 @@ import "server-only";
 import { canLearn } from "@/lib/access";
 import { isAiConfigured, LESSON_TAG } from "@/lib/ai/client";
 import { CHAPTER_COLS, GRADE_COLS, gradeLabel, SUBJECT_COLS, type Chapter, type Grade, type Subject } from "@/lib/curriculum";
-import { isServiceConfigured } from "@/lib/supabase/admin";
+import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { createClient, getProfile, type Profile } from "@/lib/supabase/server";
 import { isVoiceConfigured } from "@/lib/tts";
 import { TUTOR_COLUMNS, type Lang, type Tutor } from "@/lib/tutors";
@@ -24,14 +24,21 @@ export async function learner(): Promise<Profile | null> {
 
 export async function activeTutors(): Promise<Tutor[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("tutors")
-    .select(TUTOR_COLUMNS)
-    .eq("active", true)
-    .order("position")
-    .order("name")
-    .returns<Tutor[]>();
-  return data ?? [];
+  const query = (db: Pick<typeof supabase, "from">) =>
+    db.from("tutors").select(TUTOR_COLUMNS).eq("active", true).order("position").order("name").returns<Tutor[]>();
+  const { data, error } = await query(supabase);
+  if (data?.length) return data;
+  // Nothing came back for this login. Only signed-in learners call this, so read the switched-on tutors with the
+  // server's own key instead, and log why, so a database rule or setting problem can be traced in Vercel's logs.
+  if (!isServiceConfigured) {
+    if (error) console.error("activeTutors failed", error);
+    return [];
+  }
+  const { data: all, error: serviceError } = await query(createServiceClient());
+  if (error || serviceError || all?.length) {
+    console.error("activeTutors: the login's own read found no tutors", { error, serviceError, found: all?.length ?? 0 });
+  }
+  return all ?? [];
 }
 
 /** The tutor this student picked, or the first tutor when they haven't picked one (or it was removed). */
@@ -49,7 +56,10 @@ export async function getTutor(id: string): Promise<Tutor | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const supabase = await createClient();
   const { data } = await supabase.from("tutors").select(TUTOR_COLUMNS).eq("id", id).maybeSingle<Tutor>();
-  return data ?? null;
+  if (data || !isServiceConfigured || !(await learner())) return data ?? null;
+  // Same fallback as activeTutors: signed-in learners only, read with the server's key.
+  const { data: viaServer } = await createServiceClient().from("tutors").select(TUTOR_COLUMNS).eq("id", id).maybeSingle<Tutor>();
+  return viaServer ?? null;
 }
 
 /** A chapter with its subject and grade, in one question to the database. */

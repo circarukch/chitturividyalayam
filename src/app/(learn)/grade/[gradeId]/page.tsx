@@ -39,17 +39,23 @@ export default async function GradePage({ params }: PageProps<"/grade/[gradeId]"
       {!subjects.length && <p className="mt-6 text-slate-600">Subjects for this grade will appear here soon.</p>}
       {/* One form: the tutor and language chosen here go with whichever chapter's "Get explanation" is pressed. */}
       <form action={startLesson}>
-      {tutors.length > 0 && subjects.length > 0 && (
+      {subjects.length > 0 && (
         <section className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-sm font-semibold">Choose your tutor</span>
-            <select name="tutor_id" defaultValue={current?.id ?? tutors[0].id} className={select}>
-              {tutors.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.name_te}{t.name_hi ? ` · ${t.name_hi}` : ""})
-                </option>
-              ))}
-            </select>
+            {tutors.length ? (
+              <select name="tutor_id" defaultValue={current?.id ?? tutors[0].id} className={select}>
+                {tutors.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.name_te}{t.name_hi ? ` · ${t.name_hi}` : ""})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="block rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                No tutor is switched on yet. The school can switch one on in Admin, Tutors.
+              </span>
+            )}
             <Link href={`/tutors?back=${encodeURIComponent(`/grade/${grade.id}`)}`} className="mt-1 inline-block text-sm text-brand underline">
               Hear the tutors&apos; voices
             </Link>
@@ -106,8 +112,7 @@ export default async function GradePage({ params }: PageProps<"/grade/[gradeId]"
                     </span>
                   </span>
                   <span className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center">
-                    {tutors.length > 0 && (
-                      <SubmitButton
+                    <SubmitButton
                         name="chapter_path"
                         value={`/learn/${s.id}/${c.id}`}
                         pendingText="Opening…"
@@ -115,7 +120,6 @@ export default async function GradePage({ params }: PageProps<"/grade/[gradeId]"
                       >
                         Get explanation
                       </SubmitButton>
-                    )}
                     <Link
                       href={`/learn/${s.id}/${c.id}`}
                       className="whitespace-nowrap rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50"
