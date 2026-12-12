@@ -15,7 +15,7 @@ import { getCurriculum, gradeLabel } from "@/lib/curriculum";
 import { LESSON_TAG } from "@/lib/ai/client";
 import { voiceStatus } from "@/lib/voice-status";
 import { LessonPreviewPicker, type PickerGrade } from "@/components/LessonPreviewPicker";
-import { DAILY_QUESTIONS, LANG_NAME_EN, LANGS, TUTOR_COLUMNS, VOICES, voiceLabel, type Lang, type Tutor } from "@/lib/tutors";
+import { DAILY_QUESTIONS, LANG_NAME_EN, LANGS, TUTOR_COLUMNS, tutorIntro, VOICES, voiceLabel, type Lang, type Tutor } from "@/lib/tutors";
 
 export const metadata: Metadata = { title: "Tutors" };
 
@@ -110,6 +110,8 @@ function LessonsSection({
   );
 }
 
+const EMPTY_TUTOR = { name: "", name_te: "", name_hi: "", intro_en: "", intro_te: "", intro_hi: "" };
+
 function TutorFields({ t, nextPosition }: { t?: Tutor; nextPosition: number }) {
   return (
     <div className="grid gap-3 sm:grid-cols-6">
@@ -147,13 +149,13 @@ function TutorFields({ t, nextPosition }: { t?: Tutor; nextPosition: number }) {
         </select>
       </Field>
       <Field label="Hello message (English)" className="sm:col-span-2">
-        <textarea name="intro_en" rows={3} maxLength={500} defaultValue={t?.intro_en} className={input} />
+        <textarea name="intro_en" placeholder={`Left empty, the tutor says: ${tutorIntro({ ...(t ?? EMPTY_TUTOR), intro_en: "" }, "en")}`} rows={3} maxLength={500} defaultValue={t?.intro_en} className={input} />
       </Field>
       <Field label="Hello message (Telugu)" className="sm:col-span-2">
-        <textarea name="intro_te" lang="te" rows={3} maxLength={500} defaultValue={t?.intro_te} className={input} />
+        <textarea name="intro_te" placeholder={`Left empty, the tutor says: ${tutorIntro({ ...(t ?? EMPTY_TUTOR), intro_te: "" }, "te")}`} lang="te" rows={3} maxLength={500} defaultValue={t?.intro_te} className={input} />
       </Field>
       <Field label="Hello message (Hindi)" className="sm:col-span-2">
-        <textarea name="intro_hi" lang="hi" rows={3} maxLength={500} defaultValue={t?.intro_hi} className={input} />
+        <textarea name="intro_hi" placeholder={`Left empty, the tutor says: ${tutorIntro({ ...(t ?? EMPTY_TUTOR), intro_hi: "" }, "hi")}`} lang="hi" rows={3} maxLength={500} defaultValue={t?.intro_hi} className={input} />
       </Field>
       <label className="flex items-center gap-2 sm:col-span-6">
         <input type="checkbox" name="active" defaultChecked={t?.active ?? true} className="size-5" />
@@ -424,6 +426,17 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
                   </span>
                 )}
               </div>
+              <dl className="mt-3 grid gap-1 text-sm text-slate-600">
+                {LANGS.map((l) => (
+                  <div key={l} className="flex gap-2">
+                    <dt className="w-16 shrink-0 font-medium text-slate-700">{LANG_NAME_EN[l]}</dt>
+                    <dd lang={l}>
+                      {tutorIntro(t, l)}
+                      {!{ en: t.intro_en, te: t.intro_te, hi: t.intro_hi }[l] && <span className="text-slate-500"> (standard hello, as the box is empty)</span>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
               <details className="mt-3">
                 <summary className={`inline-block ${ghostBtn}`}>Edit tutor</summary>
                 <form action={saveTutor} className="mt-3 rounded-xl bg-slate-50 p-4">

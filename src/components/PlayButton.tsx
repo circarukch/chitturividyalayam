@@ -28,7 +28,8 @@ export function PlayButton({ src, label, className = "" }: { src: string; label:
       setState("idle");
       return;
     }
-    if (!el.getAttribute("src")) el.src = src;
+    // Fetched afresh on every press, so an edited hello is heard straight away instead of the old recording.
+    el.src = src;
     setState("loading");
     el.play().catch(() => setState("error"));
   }
