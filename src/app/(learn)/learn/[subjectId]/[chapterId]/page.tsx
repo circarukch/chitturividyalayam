@@ -1,7 +1,7 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TopBar } from "@/components/TopBar";
 import { Notice } from "@/components/admin-ui";
 import { chapterNumberLabel } from "@/lib/chapter-label";
 import { getChapter } from "@/lib/curriculum";
@@ -22,34 +22,37 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
   const me = await requireProfile(canLearn);
   const p = await params;
   const { msg, tutor: tutorParam, lang: langParam } = await searchParams;
-  const found = await getChapter(p.chapterId);
+  const supabase = await createClient();
+  // Admins can open any tutor (from the Tutors tab) without changing their own choice.
+  const previewId = me.role === "admin" && typeof tutorParam === "string" ? tutorParam : null;
+  // Everything the page needs, asked for at the same time rather than one after another.
+  const [found, { data }, preview, mine, { data: lessonRows }] = await Promise.all([
+    getChapter(p.chapterId),
+    supabase
+      .from("materials")
+      .select(MATERIAL_COLUMNS)
+      .eq("chapter_id", p.chapterId)
+      .order("created_at", { ascending: true })
+      .returns<Material[]>(),
+    previewId ? getTutor(previewId) : null,
+    myTutor(me),
+    supabase
+      .from("lessons")
+      .select("lang, body")
+      .eq("chapter_id", p.chapterId)
+      .eq("model", LESSON_TAG)
+      .returns<{ lang: Lang; body: string }[]>(),
+  ]);
   if (!found || found.subject.id !== p.subjectId) notFound();
   const { subject, chapter } = found;
-
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("materials")
-    .select(MATERIAL_COLUMNS)
-    .eq("chapter_id", chapter.id)
-    .order("created_at", { ascending: true })
-    .returns<Material[]>();
   const materials = data ?? [];
-  // Admins can open any tutor (from the Tutors tab) without changing their own choice.
-  const preview = me.role === "admin" && typeof tutorParam === "string" ? await getTutor(tutorParam) : null;
-  const tutor = preview ?? (await myTutor(me)).tutor;
+  const tutor = preview ?? mine.tutor;
   const startLang = isLang(langParam) ? langParam : undefined;
-  const { data: lessonRows } = await supabase
-    .from("lessons")
-    .select("lang, body")
-    .eq("chapter_id", chapter.id)
-    .eq("model", LESSON_TAG)
-    .returns<{ lang: Lang; body: string }[]>();
   const saved = Object.fromEntries((lessonRows ?? []).map((l) => [l.lang, l.body]));
   const here = `/learn/${subject.id}/${chapter.id}`;
 
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <TopBar email={me.email} label={me.role === "admin" ? "Admin" : undefined} />
+    <>
       <main className="mx-auto max-w-3xl px-4 py-8">
         <Link href={`/learn/${subject.id}`} className="text-sm text-brand hover:underline">
           ← {subject.name_en}
@@ -82,9 +85,9 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
                 <input type="hidden" name="chapter_id" value={chapter.id} />
                 <input type="hidden" name="lang" value={l.lang} />
                 <input type="hidden" name="back" value={here} />
-                <button className="rounded-full border border-slate-300 px-3 py-1 font-semibold hover:bg-slate-50">
+                <SubmitButton pendingText="Clearing…" className="rounded-full border border-slate-300 px-3 py-1 font-semibold hover:bg-slate-50">
                   Rewrite {LANG_NAME_EN[l.lang]}
-                </button>
+                </SubmitButton>
               </form>
             ))}
           </div>
@@ -112,6 +115,6 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
           </ul>
         )}
       </main>
-    </div>
+    </>
   );
 }

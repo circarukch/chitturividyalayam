@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { deleteMaterial, renameMaterial } from "@/app/actions/materials";
 import { dangerBtn, ghostBtn, input, primaryBtn } from "@/components/admin-ui";
 import { fileIcon, fileSize, type Material } from "@/lib/materials";
@@ -24,11 +25,11 @@ export function MaterialList({ items }: { items: Material[] }) {
               <form action={renameMaterial} className="flex min-w-0 flex-1 flex-wrap gap-2">
                 <input type="hidden" name="id" value={m.id} />
                 <input name="title" required maxLength={200} defaultValue={m.title} aria-label="Title" className={`min-w-48 flex-1 ${input}`} />
-                <button className={primaryBtn}>Save</button>
+                <SubmitButton className={primaryBtn} pendingText="Saving…">Save</SubmitButton>
               </form>
               <form action={deleteMaterial}>
                 <input type="hidden" name="id" value={m.id} />
-                <button className={dangerBtn}>Delete file</button>
+                <SubmitButton className={dangerBtn} pendingText="Deleting…" confirm="Press again to delete file">Delete file</SubmitButton>
               </form>
             </div>
           </details>

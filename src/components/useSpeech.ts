@@ -34,11 +34,20 @@ export function useSpeech(rate: number) {
   /** Which list is loaded and which piece is playing, for event handlers. */
   const pos = useRef({ key: null as string | null, index: 0 });
 
+  /** Pieces already asked for ahead of time, so they aren't asked for twice. */
+  const warmed = useRef(new Set<string>());
+
   const load = useCallback((index: number) => {
     const el = audio.current;
     const src = urls.current[index];
     if (!el || !src) return;
     pos.current.index = index;
+    // While this piece plays, have the server record the next one, so there's no long gap between them.
+    const next = urls.current[index + 1];
+    if (next && !warmed.current.has(next)) {
+      warmed.current.add(next);
+      fetch(next, { redirect: "manual", credentials: "same-origin" }).catch(() => warmed.current.delete(next));
+    }
     setState((s) => ({ ...s, index, loading: true, playing: true, thinking: false, error: null }));
     el.src = src;
     el.play().catch(() => setState((s) => ({ ...s, playing: false, loading: false })));

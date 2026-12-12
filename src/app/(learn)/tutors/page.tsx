@@ -1,9 +1,9 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { chooseTutor } from "@/app/actions/tutors";
 import { Notice } from "@/components/admin-ui";
 import { PlayButton } from "@/components/PlayButton";
-import { TopBar } from "@/components/TopBar";
 import { canLearn } from "@/lib/access";
 import { requireProfile } from "@/lib/supabase/server";
 import { myTutor, setup } from "@/lib/tutor-server";
@@ -19,8 +19,7 @@ export default async function TutorsPage({ searchParams }: PageProps<"/tutors">)
   const voice = setup.voice && setup.storage;
 
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <TopBar email={me.email} label={me.role === "admin" ? "Admin" : undefined} />
+    <>
       <main className="mx-auto max-w-5xl px-4 py-8">
         <Link href={back} className="text-sm text-brand hover:underline">
           ← Back
@@ -82,9 +81,9 @@ export default async function TutorsPage({ searchParams }: PageProps<"/tutors">)
                     <form action={chooseTutor} className="ml-auto">
                       <input type="hidden" name="tutor_id" value={t.id} />
                       <input type="hidden" name="back" value={back} />
-                      <button className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-dark">
+                      <SubmitButton pendingText="Choosing…" className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-dark">
                         Choose {t.name}
-                      </button>
+                      </SubmitButton>
                     </form>
                   )}
                 </div>
@@ -93,6 +92,6 @@ export default async function TutorsPage({ searchParams }: PageProps<"/tutors">)
           })}
         </ul>
       </main>
-    </div>
+    </>
   );
 }

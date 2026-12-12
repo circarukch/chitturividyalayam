@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -138,12 +139,12 @@ export default async function ConsentPage({ params, searchParams }: PageProps<"/
             <form action={withdrawConsent} className="mt-3 space-y-3">
               <input type="hidden" name="token" value={token} />
               <label className="flex gap-3">
-                <input type="checkbox" name="confirm" className="mt-1 size-5 shrink-0" />
+                <input type="checkbox" name="confirm" required className="mt-1 size-5 shrink-0" />
                 <span>I want to withdraw my consent. I understand {child} will no longer be able to use the site.</span>
               </label>
-              <button className="rounded-full border border-red-300 px-5 py-2 font-semibold text-red-700 hover:bg-red-50">
+              <SubmitButton pendingText="Saving…" className="rounded-full border border-red-300 px-5 py-2 font-semibold text-red-700 hover:bg-red-50">
                 Withdraw consent
-              </button>
+              </SubmitButton>
             </form>
           </details>
         </section>
@@ -178,9 +179,12 @@ export default async function ConsentPage({ params, searchParams }: PageProps<"/
               <span lang="te" className="block text-sm text-slate-600">పై వివరాలు చదివాను. నా బిడ్డ ఈ సైట్ ఉపయోగించడానికి అనుమతి ఇస్తున్నాను.</span>
             </span>
           </label>
-          <button className="w-full rounded-full bg-accent px-6 py-3 font-semibold text-white shadow-sm hover:bg-accent-dark">
+          <SubmitButton
+            pendingText="Saving… / సేవ్ అవుతోంది…"
+            className="w-full rounded-full bg-accent px-6 py-3 font-semibold text-white shadow-sm hover:bg-accent-dark"
+          >
             I give my consent / అనుమతి ఇస్తున్నాను
-          </button>
+          </SubmitButton>
           <p className="text-xs text-slate-500">
             The school may call you on the mobile number given at sign-up to confirm. If you did not expect this message, you
             can ignore it.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Markdown } from "./Markdown";
 import { useSpeech } from "./useSpeech";
+import { Spinner } from "./PageLoading";
 import { endsWithThink, pieceText, speechPieces } from "@/lib/speech";
 import { isLang, LANG_CODE, LANG_LABEL, LANGS, tutorName, type Lang } from "@/lib/tutors";
 
@@ -270,6 +271,13 @@ export function TutorLesson({
           </div>
         )}
 
+        {!lesson && status === "writing" && (
+          <p role="status" className="flex items-center justify-center gap-3 py-6 text-center font-medium text-brand">
+            <Spinner className="size-5" />
+            {name} is reading the chapter and getting your lesson ready…
+          </p>
+        )}
+
         {error && (
           <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">
             {errorText(error, name)}{" "}
@@ -349,7 +357,7 @@ export function TutorLesson({
                         }[lang]
                       }
                     </p>
-                    <p className="mt-1">{pieceText(pieces[speech.index]).split(/(?=Think:|ఆలోచించండి:)/).pop()}</p>
+                    <p className="mt-1">{pieceText(pieces[speech.index]).split(/(?=Think:|ఆలోచించండి:|सोचिए:)/).pop()}</p>
                   </div>
                 ) : (
                   lessonPlaying && (

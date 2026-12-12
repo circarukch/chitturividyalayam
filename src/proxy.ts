@@ -1,13 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { isAuthConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/config";
 import { sessionOnly } from "@/lib/supabase/cookies";
+import { USER_HEADER } from "@/lib/supabase/user-header";
 
-// Keeps the login session fresh. Each page decides who may see it.
+/**
+ * Keeps the login session fresh and checks it once per request. Pages read the checked user id
+ * from a request header, so they don't ask Supabase "who is this?" a second time.
+ * Each page still decides who may see it.
+ */
 export async function proxy(request: NextRequest) {
-  if (!isAuthConfigured) return NextResponse.next();
+  if (!isAuthConfigured) return NextResponse.next({ request: { headers: withUser(request.headers) } });
 
-  let response = NextResponse.next({ request });
+  let toSet: { name: string; value: string; options: CookieOptions }[] = [];
+  let extraHeaders: Record<string, string> = {};
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
     cookies: {
       getAll() {
@@ -15,18 +21,28 @@ export async function proxy(request: NextRequest) {
       },
       setAll(cookiesToSet, headers) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, sessionOnly(options));
-        }
-        for (const [key, value] of Object.entries(headers ?? {})) {
-          response.headers.set(key, value);
-        }
+        toSet = cookiesToSet;
+        extraHeaders = headers ?? {};
       },
     },
   });
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+
+  const response = NextResponse.next({
+    request: { headers: withUser(request.headers, typeof userId === "string" ? userId : undefined) },
+  });
+  for (const { name, value, options } of toSet) response.cookies.set(name, value, sessionOnly(options));
+  for (const [key, value] of Object.entries(extraHeaders)) response.headers.set(key, value);
   return response;
+}
+
+/** The request headers the page sees. A user id sent by the browser itself is always dropped. */
+function withUser(headers: Headers, userId?: string) {
+  const out = new Headers(headers);
+  out.delete(USER_HEADER);
+  if (userId) out.set(USER_HEADER, userId);
+  return out;
 }
 
 export const config = {

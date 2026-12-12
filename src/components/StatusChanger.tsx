@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { decide } from "@/app/actions/admin";
 import type { Status } from "@/lib/supabase/server";
+import { SubmitButton } from "./SubmitButton";
 
 type Option = { decision: "approve" | "reject" | "wait"; to: Status; label: string; confirm: string; style: string };
 
@@ -59,9 +60,9 @@ export function StatusChanger({
           {status === "approved" && picked.to !== "approved" && " They lose access to lessons until approved again."}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button name="decision" value={picked.decision} className={`${btn} ${picked.style}`}>
+          <SubmitButton name="decision" value={picked.decision} pendingText="Moving…" className={`${btn} ${picked.style}`}>
             {picked.confirm}
-          </button>
+          </SubmitButton>
           <button type="button" onClick={() => setPicked(null)} className={`${btn} border border-slate-300 text-slate-700 hover:bg-white`}>
             Cancel
           </button>

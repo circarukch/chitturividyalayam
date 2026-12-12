@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TopBar } from "@/components/TopBar";
 import { getSubject, gradeLabel } from "@/lib/curriculum";
 import { canLearn } from "@/lib/access";
 import { createClient, requireProfile } from "@/lib/supabase/server";
@@ -12,19 +11,19 @@ export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]
 
 export default async function SubjectPage({ params }: PageProps<"/learn/[subjectId]">) {
   const me = await requireProfile(canLearn);
-  const subject = await getSubject((await params).subjectId);
-  if (!subject) notFound();
-
+  const { subjectId } = await params;
   const supabase = await createClient();
-  const { data } = subject.chapters.length
-    ? await supabase.from("materials").select("chapter_id").in("chapter_id", subject.chapters.map((c) => c.id))
-    : { data: [] as { chapter_id: string }[] };
+  // The subject and its file counts at the same time (files are matched to chapters through the join).
+  const [subject, { data }] = await Promise.all([
+    getSubject(subjectId),
+    supabase.from("materials").select("chapter_id, chapters!inner(subject_id)").eq("chapters.subject_id", subjectId),
+  ]);
+  if (!subject) notFound();
   const counts = new Map<string, number>();
   for (const row of data ?? []) counts.set(row.chapter_id, (counts.get(row.chapter_id) ?? 0) + 1);
 
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <TopBar email={me.email} label={me.role === "admin" ? "Admin" : undefined} />
+    <>
       <main className="mx-auto max-w-5xl px-4 py-8">
         <Link href={me.role === "admin" ? `/admin/curriculum/${subject.id}` : "/home"} className="text-sm text-brand hover:underline">
           ← {me.role === "admin" ? "Back to admin" : "All subjects"}
@@ -58,6 +57,6 @@ export default async function SubjectPage({ params }: PageProps<"/learn/[subject
           })}
         </ol>
       </main>
-    </div>
+    </>
   );
 }

@@ -33,10 +33,9 @@ export async function GET(request: NextRequest) {
   switch (q.get("kind")) {
     case "lesson": {
       const chapter = q.get("chapter") ?? "";
-      const tutor = await getTutor(q.get("tutor") ?? "");
-      if (!tutor || !isLang(lang)) break;
-      const body = await savedLesson(chapter, lang);
-      if (!body) break;
+      if (!isLang(lang)) break;
+      const [tutor, body] = await Promise.all([getTutor(q.get("tutor") ?? ""), savedLesson(chapter, lang)]);
+      if (!tutor || !body) break;
       text = pieceText(speechPieces(body)[part] ?? "");
       voice = tutor.voice;
       path = `lessons/${chapter}/${lang}/${fingerprint(body)}/${voice}/${part}.mp3`;

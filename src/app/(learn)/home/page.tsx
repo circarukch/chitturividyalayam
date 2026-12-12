@@ -1,33 +1,34 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { TopBar } from "@/components/TopBar";
 import { getCurriculum, gradeLabel } from "@/lib/curriculum";
-import { requireProfile } from "@/lib/supabase/server";
+import { createClient, requireProfile } from "@/lib/supabase/server";
 import { myTutor } from "@/lib/tutor-server";
 import { ConsentEmailForm } from "@/components/ConsentEmailForm";
 import { hasConsent, latestConsents } from "@/lib/consent";
-import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Home" };
 
 export default async function StudentHome() {
   const profile = await requireProfile((p) => p.role === "student" && p.status === "approved");
-  const [curriculum, { tutor, chosen }] = await Promise.all([getCurriculum(), myTutor(profile)]);
-  const grades = curriculum.filter((g) => g.subjects.length);
-  // Students approved before parent consent existed are asked to send the link too.
-  const consented = hasConsent((await latestConsents([profile.id])).get(profile.id));
-  let consentAsk: { parent_email: string | null; consent_email_sent_at: string | null } | null = null;
-  if (!consented) {
-    const { data } = await (await createClient())
+  const supabase = await createClient();
+  // Asked for all at once, so the page doesn't wait on each in turn.
+  const [curriculum, { tutor, chosen }, consents, { data: me }] = await Promise.all([
+    getCurriculum(),
+    myTutor(profile),
+    latestConsents([profile.id]),
+    supabase
       .from("profiles")
       .select("parent_email, consent_email_sent_at")
       .eq("id", profile.id)
-      .single<{ parent_email: string | null; consent_email_sent_at: string | null }>();
-    consentAsk = data ?? { parent_email: null, consent_email_sent_at: null };
-  }
+      .maybeSingle<{ parent_email: string | null; consent_email_sent_at: string | null }>(),
+  ]);
+  const grades = curriculum.filter((g) => g.subjects.length);
+  // Students approved before parent consent existed are asked to send the link too.
+  const consentAsk = hasConsent(consents.get(profile.id))
+    ? null
+    : (me ?? { parent_email: null, consent_email_sent_at: null });
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <TopBar email={profile.email} />
+    <>
       <main className="mx-auto max-w-5xl px-4 py-8">
         {consentAsk && (
           <section className="mb-6 rounded-2xl border border-orange-200 bg-orange-50 p-4">
@@ -84,6 +85,6 @@ export default async function StudentHome() {
           </section>
         ))}
       </main>
-    </div>
+    </>
   );
 }

@@ -71,9 +71,10 @@ export async function rewriteLesson(fd: FormData) {
   const supabase = await adminClient();
   const chapterId = text(fd, "chapter_id", 36);
   const lang = text(fd, "lang", 2);
-  const back = text(fd, "back", 300);
-  if (!isLang(lang)) done(back || PAGE);
+  const asked = text(fd, "back", 300);
+  const back = asked.startsWith("/") && !asked.startsWith("//") ? asked : PAGE;
+  if (!isLang(lang)) done(back);
   const { error } = await supabase.from("lessons").delete().eq("chapter_id", chapterId).eq("lang", lang);
   if (error) console.error("rewriteLesson failed", error);
-  done(back.startsWith("/") ? back : PAGE, error ? "Couldn't clear the lesson." : "The tutor will write this lesson again the next time it's opened.");
+  done(back, error ? "Couldn't clear the lesson." : "The tutor will write this lesson again the next time it's opened.");
 }

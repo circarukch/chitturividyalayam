@@ -1,9 +1,10 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminNav } from "@/components/AdminNav";
-import { TopBar } from "@/components/TopBar";
 import { AdminDetailsEditor } from "@/components/AdminDetailsEditor";
 import { StatusChanger } from "@/components/StatusChanger";
+import { LinkPending } from "@/components/LinkPending";
+import { AdminSearch } from "@/components/AdminSearch";
 import { Field, input, Notice } from "@/components/admin-ui";
 import { adminSendConsentEmail, recordConsent } from "@/app/actions/consent";
 import { hasConsent, latestConsents, RELATIONS, relationLabel, type Consent } from "@/lib/consent";
@@ -21,7 +22,7 @@ const TABS: { status: Status; label: string }[] = [
 type Row = StudentDetails & { id: string; email: string; status: Status; created_at: string; decided_at: string | null };
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
-  const me = await requireProfile((p) => p.role === "admin");
+  await requireProfile((p) => p.role === "admin");
   const { tab, msg, q } = await searchParams;
   const status: Status = tab === "approved" || tab === "rejected" ? tab : "pending";
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
@@ -48,28 +49,11 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const dateFmt = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <TopBar email={me.email} label="Admin" />
-      <AdminNav current="/admin" />
+    <>
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold sm:text-3xl">Student sign-ups</h1>
         <Notice msg={msg} />
-        <form action="/admin" role="search" className="mt-4 flex gap-2">
-          {status !== "pending" && <input type="hidden" name="tab" value={status} />}
-          <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Search students</span>
-            <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
-            <input
-              type="search"
-              name="q"
-              defaultValue={query}
-              placeholder="Search by student or parent name, email or mobile number"
-              autoComplete="off"
-              className={`${input} py-2.5 pl-10`}
-            />
-          </label>
-          <button className="shrink-0 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark">Search</button>
-        </form>
+        <AdminSearch key={query} query={query} tab={status} />
         <nav className="mt-4 flex gap-2 overflow-x-auto" aria-label="Filter sign-ups">
           {TABS.map((t, i) => (
             <Link
@@ -81,6 +65,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               }`}
             >
               {t.label} ({counts[i].count ?? 0})
+              <LinkPending />
             </Link>
           ))}
         </nav>
@@ -91,6 +76,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             <span className="font-semibold text-slate-900">&ldquo;{query}&rdquo;</span> across all tabs.{" "}
             <Link href={status === "pending" ? "/admin" : `/admin?tab=${status}`} className="font-semibold text-brand hover:underline">
               Clear search
+              <LinkPending />
             </Link>
           </p>
         )}
@@ -120,6 +106,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                     </span>
                   </span>
                   <StatusChanger
+                    key={s.status}
                     id={s.id}
                     status={s.status}
                     name={s.student_name ?? s.email}
@@ -166,7 +153,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                         </span>
                       ) : (
                         // eslint-disable-next-line @next/next/no-img-element -- private, short-lived link
-                        <img src={`/school-id/${s.id}`} alt={`School ID card of ${s.student_name}`} className="h-32 w-full object-cover" />
+                        <img loading="lazy" decoding="async" src={`/school-id/${s.id}`} alt={`School ID card of ${s.student_name}`} className="h-32 w-full object-cover" />
                       )}
                       <span className="block border-t border-slate-200 bg-white px-2 py-1.5">Open ID card</span>
                     </a>
@@ -206,7 +193,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           </ul>
         )}
       </main>
-    </div>
+    </>
   );
 }
 
@@ -274,9 +261,12 @@ function ConsentBox({
         <form action={adminSendConsentEmail} className="mt-2">
           <input type="hidden" name="student_id" value={studentId} />
           <input type="hidden" name="tab" value={tab} />
-          <button className="rounded-full bg-white px-4 py-2 font-semibold text-brand ring-1 ring-orange-200 hover:bg-orange-100">
+          <SubmitButton
+            pendingText="Sending…"
+            className="rounded-full bg-white px-4 py-2 font-semibold text-brand ring-1 ring-orange-200 hover:bg-orange-100"
+          >
             Email the consent link to the parent again
-          </button>
+          </SubmitButton>
         </form>
       )}
       {!ok && (
@@ -303,7 +293,9 @@ function ConsentBox({
               <input type="checkbox" name="confirmed" required className="mt-0.5 size-5 shrink-0" />
               <span>I spoke to this parent (18 or older), explained what the site does and keeps, and they agreed.</span>
             </label>
-            <button className="w-fit rounded-full bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark">Save consent</button>
+            <SubmitButton pendingText="Saving…" className="w-fit rounded-full bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark">
+              Save consent
+            </SubmitButton>
           </form>
         </details>
       )}

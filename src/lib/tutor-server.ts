@@ -1,7 +1,7 @@
 import "server-only";
 import { canLearn } from "@/lib/access";
 import { isAiConfigured, LESSON_TAG } from "@/lib/ai/client";
-import { getChapter, getSubject, gradeLabel } from "@/lib/curriculum";
+import { CHAPTER_COLS, GRADE_COLS, gradeLabel, SUBJECT_COLS, type Chapter, type Grade, type Subject } from "@/lib/curriculum";
 import { isServiceConfigured } from "@/lib/supabase/admin";
 import { createClient, getProfile, type Profile } from "@/lib/supabase/server";
 import { isVoiceConfigured } from "@/lib/tts";
@@ -52,11 +52,19 @@ export async function getTutor(id: string): Promise<Tutor | null> {
   return data ?? null;
 }
 
+/** A chapter with its subject and grade, in one question to the database. */
 export async function chapterInfo(chapterId: string) {
-  const found = await getChapter(chapterId);
-  if (!found) return null;
-  const subject = await getSubject(found.subject.id);
-  return { ...found, grade: subject ? gradeLabel(subject.grade) : "" };
+  if (!/^[0-9a-f-]{36}$/i.test(chapterId)) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("chapters")
+    .select(`${CHAPTER_COLS}, subject:subjects(${SUBJECT_COLS}, grade:grades(${GRADE_COLS}))`)
+    .eq("id", chapterId)
+    .maybeSingle<Chapter & { subject: (Subject & { grade: Grade | null }) | null }>();
+  if (!data?.subject) return null;
+  const { subject: withGrade, ...chapter } = data;
+  const { grade, ...subject } = withGrade;
+  return { chapter, subject, grade: grade ? gradeLabel(grade) : "" };
 }
 
 export async function savedLesson(chapterId: string, lang: Lang): Promise<string | null> {
