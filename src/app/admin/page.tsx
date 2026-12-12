@@ -9,6 +9,7 @@ import { Field, input, Notice } from "@/components/admin-ui";
 import { adminSendConsentEmail, recordConsent } from "@/app/actions/consent";
 import { hasConsent, latestConsents, RELATIONS, relationLabel, type Consent } from "@/lib/consent";
 import { createClient, requireProfile, type Status } from "@/lib/supabase/server";
+import { greeting } from "@/lib/greeting";
 import { DETAIL_COLUMNS, formatMobile, hasDetails, isPdf, type StudentDetails } from "@/lib/student-details";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -22,7 +23,7 @@ const TABS: { status: Status; label: string }[] = [
 type Row = StudentDetails & { id: string; email: string; status: Status; created_at: string; decided_at: string | null };
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
-  await requireProfile((p) => p.role === "admin");
+  const me = await requireProfile((p) => p.role === "admin");
   const { tab, msg, q } = await searchParams;
   const status: Status = tab === "approved" || tab === "rejected" ? tab : "pending";
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
@@ -51,7 +52,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <>
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold sm:text-3xl">Student sign-ups</h1>
+        <p data-testid="greeting" className="text-xl font-semibold text-brand-dark sm:text-2xl">{greeting(me.name)}</p>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Student sign-ups</h1>
         <Notice msg={msg} />
         <AdminSearch key={query} query={query} tab={status} />
         <nav className="mt-4 flex gap-2 overflow-x-auto" aria-label="Filter sign-ups">

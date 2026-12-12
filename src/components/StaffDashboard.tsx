@@ -22,14 +22,13 @@ export async function StaffDashboard({ role }: { role: "principal" | "teacher" }
       {preview && <PreviewBanner what={`${label} dashboard`} who={name ?? person?.email} />}
       <TopBar
         email={preview ? (person?.email ?? "") : me.email}
-        name={name}
         label={label}
         home={preview ? `/${role}` : homeFor(me)}
         belowBanner={preview}
       />
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">{label} dashboard</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{greeting(name)}</h1>
+        <p data-testid="greeting" className="text-xl font-semibold text-brand-dark sm:text-2xl">{greeting(name)}</p>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{label} dashboard</h1>
         {off ? (
           <p role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800">
             Your access to the site is switched off at the moment. Please contact the school admin.
