@@ -1,7 +1,7 @@
 import type { Role } from "@/lib/supabase/server";
 
-/** Roles an admin can give to someone they add. Students still sign up themselves. */
-export const STAFF_ROLES = ["teacher", "principal", "admin"] as const;
+/** Roles an admin can give to someone they add, in the order they are shown. Students still sign up themselves. */
+export const STAFF_ROLES = ["admin", "principal", "teacher"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 export const isStaffRole = (r: unknown): r is StaffRole => STAFF_ROLES.includes(r as StaffRole);
 
