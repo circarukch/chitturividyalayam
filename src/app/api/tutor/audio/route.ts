@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fingerprint, lessonAudioFolder, pieceSpeech, speechPieces, VOICE_VERSION } from "@/lib/speech";
 import { createClient } from "@/lib/supabase/server";
-import { STEADY, speechUrl, TTS_MODEL, voiceProblemForAdmin, type VoiceStyle } from "@/lib/tts";
+import { STEADY, speechUrl, voiceProblemForAdmin, type VoiceStyle } from "@/lib/tts";
 import { LAB_PASSAGE, LAB_VOICES, type LabSetting } from "@/lib/voice-lab";
 import { reportProblem } from "@/lib/tutor-status";
 import { getTutor, json, learner, savedLesson, setup } from "@/lib/tutor-server";
@@ -36,7 +36,6 @@ export async function GET(request: NextRequest) {
   let speakLang: Lang = isLang(lang) ? lang : "en";
   let usage: UsageContext | undefined;
   let style: VoiceStyle = STEADY;
-  let clean = true;
   const who = { paidFor: payer(me), userId: me.id };
 
   switch (q.get("kind")) {
@@ -103,13 +102,7 @@ export async function GET(request: NextRequest) {
       if (me.role !== "admin" || !(setting in LAB_VOICES) || !LAB_VOICES[setting][speakLang].includes(v)) break;
       text = LAB_PASSAGE[speakLang];
       voice = v;
-      style =
-        setting === "today"
-          ? { model: TTS_MODEL, pace: 0.95, temperature: 0.6 }
-          : setting === "v4"
-            ? { ...STEADY, model: "bulbul:v4-flash" }
-            : STEADY;
-      clean = setting !== "today";
+      style = setting === "v4" ? { ...STEADY, model: "bulbul:v4-flash" } : STEADY;
       path = `lab/${setting}-${VOICE_VERSION}/${voice}/${speakLang}-${fingerprint(text)}.mp3`;
       usage = { ...who, activity: "voice_sample", lang: speakLang };
       break;
@@ -118,7 +111,7 @@ export async function GET(request: NextRequest) {
   if (!text || !voice || !path) return json({ error: "not-found" }, 404);
 
   try {
-    return NextResponse.redirect(await speechUrl(path, text, voice, speakLang, usage, style, clean), { headers: { "Cache-Control": "private, max-age=3000" } });
+    return NextResponse.redirect(await speechUrl(path, text, voice, speakLang, usage, style), { headers: { "Cache-Control": "private, max-age=3000" } });
   } catch (err) {
     console.error("speech failed", err);
     const forAdmin = voiceProblemForAdmin(err);

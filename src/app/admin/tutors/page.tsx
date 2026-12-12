@@ -445,7 +445,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
             <h2 className="text-lg font-semibold">Compare voices</h2>
             <p className="mt-1 text-sm text-slate-600">
               The same short lesson, with Sanskrit words, a quote in Devanagari and a sum, recorded in different ways. Listen in each
-              language and tell us which sounds best. Each one is recorded once, the first time you press it (about ₹2 each, about ₹50 for every button).
+              language and tell us which sounds best. Each one is recorded once, the first time you press it (about ₹2 each, about ₹30 for every button).
             </p>
             {LANGS.map((lang) => (
               <details key={lang} className="mt-3 rounded-xl bg-slate-50 p-3" open={lang === "en"}>
