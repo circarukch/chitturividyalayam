@@ -10,7 +10,7 @@ export function AdminDetailsEditor({ id, values }: { id: string; values: Partial
   const [state, action, saving] = useActionState<AdminEditState, FormData>(adminEditDetails, {});
   return (
     <details className="group">
-      <summary className={`${ghostBtn} w-fit`}>✏️ Edit details</summary>
+      <summary className={`${ghostBtn} w-fit`}>Edit details</summary>
       <form action={action} className="mt-3 grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2">
         <input type="hidden" name="id" value={id} />
         {TEXT_FIELDS.map((f) => (

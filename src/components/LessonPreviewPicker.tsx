@@ -89,7 +89,7 @@ export function LessonPreviewPicker({ grades, tutors }: { grades: PickerGrade[];
         </select>
       </Field>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-6">
-        <button disabled={!chapter} className={`${primaryBtn} disabled:opacity-60`}>▶ Open the lesson</button>
+        <button disabled={!chapter} className={`${primaryBtn} disabled:opacity-60`}>Open the lesson</button>
         {chapter && (
           <span className="text-sm text-slate-600">
             {chapter.ready.includes(lang)

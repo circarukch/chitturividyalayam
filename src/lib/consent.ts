@@ -118,11 +118,11 @@ ${url}
 
 If you don't know this student, you can ignore this email.
 Chitturi Vidyalayam`,
-    html: `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#0f172a;max-width:560px">
+    html: `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#2a2c2b;max-width:560px">
 <p>${e(dear)}</p>
 <p><strong>${e(child)}</strong> has signed up for Chitturi Vidyalayam's online learning site. Because they are under 18, we need a parent or guardian to agree before they can use it.</p>
 <p>Please open the page below to read what the site does, what it keeps and why, and to give your consent. You can withdraw it at any time from the same page.</p>
-<p><a href="${e(url)}" style="display:inline-block;background:#1e40af;color:#fff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:999px">Read and give consent</a></p>
+<p><a href="${e(url)}" style="display:inline-block;background:#2f5f8a;color:#fff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:999px">Read and give consent</a></p>
 <p lang="te">నమస్తే! <strong>${e(child)}</strong> చిట్టూరి విద్యాలయం ఆన్‌లైన్ లెర్నింగ్ సైట్‌లో చేరారు. 18 ఏళ్ల లోపు వారు కాబట్టి, తల్లి/తండ్రి లేదా సంరక్షకుల అనుమతి అవసరం. దయచేసి పై బటన్ నొక్కి, వివరాలు చదివి మీ అనుమతి ఇవ్వండి.</p>
 <p style="font-size:13px;color:#64748b">If the button doesn't work, copy this link: ${e(url)}<br>If you don't know this student, you can ignore this email.</p>
 <p>Chitturi Vidyalayam</p>

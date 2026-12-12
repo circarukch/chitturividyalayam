@@ -264,7 +264,7 @@ export function TutorLesson({
               onClick={startLesson}
               className="mt-4 rounded-full bg-accent px-6 py-3 font-semibold text-white shadow hover:bg-accent-dark"
             >
-              ▶ Start the lesson with {name}
+              Start the lesson with {name}
             </button>
             <p className="mt-2 text-xs text-slate-500">The first time a chapter is opened it takes a minute or two to prepare.</p>
           </div>
@@ -296,12 +296,12 @@ export function TutorLesson({
                     className="rounded-full bg-accent px-5 py-2 font-semibold text-white hover:bg-accent-dark"
                   >
                     {lessonPlaying && speech.thinking
-                      ? "▶ Continue"
+                      ? "Continue"
                       : lessonPlaying && speech.playing
-                        ? "⏸ Pause"
+                        ? "Pause"
                         : lessonPlaying
-                          ? "▶ Resume"
-                          : `🔊 Listen to ${name}`}
+                          ? "Resume"
+                          : `Listen to ${name}`}
                   </button>
                   <button
                     type="button"
@@ -310,7 +310,7 @@ export function TutorLesson({
                     onClick={() => toggle(lessonKey, lessonUrls, speech.index - 1, thinkStops)}
                     className="rounded-full border border-slate-300 px-3 py-2 disabled:opacity-40"
                   >
-                    ⏮
+                    Back
                   </button>
                   <button
                     type="button"
@@ -319,7 +319,7 @@ export function TutorLesson({
                     onClick={() => toggle(lessonKey, lessonUrls, speech.index + 1, thinkStops)}
                     className="rounded-full border border-slate-300 px-3 py-2 disabled:opacity-40"
                   >
-                    ⏭
+                    Next
                   </button>
                   <select
                     aria-label="Speed"
@@ -389,7 +389,7 @@ export function TutorLesson({
                           }
                           className="mt-1 text-sm font-semibold text-brand"
                         >
-                          {playing && speech.playing ? "⏸ Pause" : "🔊 Listen"}
+                          {playing && speech.playing ? "Pause" : "Listen"}
                           {playing && speech.loading && " · getting ready…"}
                         </button>
                       )}
@@ -419,9 +419,9 @@ export function TutorLesson({
                   type="button"
                   onClick={listen}
                   aria-label={listening ? "Stop listening" : "Speak your question"}
-                  className={`grid size-11 shrink-0 place-items-center rounded-full text-xl ${listening ? "animate-pulse bg-red-600 text-white" : "border border-slate-300 bg-white"}`}
+                  className={`grid h-11 shrink-0 place-items-center rounded-full px-4 text-sm font-semibold ${listening ? "animate-pulse bg-red-600 text-white" : "border border-slate-300 bg-white"}`}
                 >
-                  🎤
+                  {listening ? "Stop" : "Speak"}
                 </button>
               )}
               <button className="h-11 shrink-0 rounded-full bg-brand px-5 font-semibold text-white hover:bg-brand-dark">Ask</button>

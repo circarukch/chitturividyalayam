@@ -11,14 +11,12 @@ const button = "w-full rounded-full px-6 py-3 font-semibold text-white shadow-sm
 const MODES = {
   signup: {
     label: "Sign up",
-    icon: "✍️",
     tab: "bg-orange-50 text-accent-dark ring-1 ring-orange-200 hover:bg-orange-100",
     active: "bg-orange-600 text-white shadow-md ring-2 ring-orange-600",
     primary: `${button} bg-orange-600 hover:bg-accent-dark`,
   },
   login: {
     label: "Log in",
-    icon: "🔑",
     tab: "bg-blue-50 text-brand ring-1 ring-blue-200 hover:bg-blue-100",
     active: "bg-brand text-white shadow-md ring-2 ring-brand",
     primary: `${button} bg-brand hover:bg-brand-dark`,
@@ -49,7 +47,6 @@ export function AuthForm() {
               mode === m ? MODES[m].active : MODES[m].tab
             }`}
           >
-            <span aria-hidden>{MODES[m].icon}</span>
             {MODES[m].label}
           </button>
         ))}
@@ -89,6 +86,9 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
   const [state, verifyAction, verifying] = useActionState(verifyCode, {});
   return (
     <div>
+      {sent.notice && (
+        <p role="status" className="mb-4 rounded-xl bg-brand-light p-3 text-sm text-brand-dark">{sent.notice}</p>
+      )}
       <h2 className="text-2xl font-bold">Check your email</h2>
       <p className="mt-2 text-slate-600">
         We sent a code to <span className="font-semibold break-all text-slate-900">{sent.email}</span>.
@@ -98,6 +98,7 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
       </p>
       <form action={verifyAction} className="mt-6 space-y-4">
         <input type="hidden" name="email" value={sent.email} />
+        <input type="hidden" name="mode" value={sent.mode} />
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Code</span>
           <input
@@ -111,6 +112,24 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
             className={`${field} text-center text-2xl tracking-[0.4em] tabular-nums`}
           />
         </label>
+        {sent.mode === "signup" && (
+          <label className="flex items-start gap-3 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              name="terms"
+              value="yes"
+              required
+              className="mt-0.5 size-5 shrink-0 accent-[var(--color-brand)]"
+            />
+            <span>
+              I have read and agree to the{" "}
+              <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-brand underline">
+                Terms and Conditions
+              </a>
+              .
+            </span>
+          </label>
+        )}
         {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
         <button disabled={verifying} className={MODES[sent.mode].primary}>
           {verifying ? "Checking…" : sent.mode === "signup" ? "Verify and sign up" : "Verify and log in"}

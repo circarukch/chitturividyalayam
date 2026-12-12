@@ -275,7 +275,7 @@ function ConsentBox({
           <input type="hidden" name="student_id" value={studentId} />
           <input type="hidden" name="tab" value={tab} />
           <button className="rounded-full bg-white px-4 py-2 font-semibold text-brand ring-1 ring-orange-200 hover:bg-orange-100">
-            📧 Email the consent link to the parent again
+            Email the consent link to the parent again
           </button>
         </form>
       )}
