@@ -1,8 +1,10 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
-import { deleteTutor, prepareLessons, saveTutor } from "@/app/actions/tutors";
+import { deleteTutor, saveTutor } from "@/app/actions/tutors";
+import { PrepareLessonsPicker, type PrepareGrade } from "@/components/PrepareLessonsPicker";
+import { chapterNumberLabel } from "@/lib/chapter-label";
 import { TutorCheck } from "@/components/TutorCheck";
-import { collectPrepared, type PreparingStatus } from "@/lib/ai/prepare";
+import { collectPrepared, lessonId, type PreparingStatus } from "@/lib/ai/prepare";
 import { readProblem, type Problem } from "@/lib/tutor-status";
 import { dangerBtn, Field, ghostBtn, input, Notice, primaryBtn } from "@/components/admin-ui";
 import { PlayButton } from "@/components/PlayButton";
@@ -37,7 +39,9 @@ function PrepareAhead({
   totals,
   chapterCount,
   canRun,
+  grades,
 }: {
+  grades: PrepareGrade[];
   status: PreparingStatus | null;
   totals: Record<Lang, number>;
   chapterCount: number;
@@ -49,8 +53,8 @@ function PrepareAhead({
       <h2 className="font-semibold">Prepare lessons ahead</h2>
       <p className="mt-1 text-sm text-slate-600">
         A lesson is written once per chapter and language, then saved for every student. If it isn&apos;t ready, the first student to
-        open that chapter waits a minute or two while it&apos;s written. Preparing lessons ahead writes all the missing ones in one go, at
-        half Anthropic&apos;s normal price, so no student waits.
+        open that chapter waits a minute or two while it&apos;s written. Choose the chapters and languages below and they&apos;re written in one
+        go, at half Anthropic&apos;s normal price, so no student waits. Nothing is written until you choose it.
       </p>
       <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
         {LANGS.map((l) => (
@@ -78,24 +82,7 @@ function PrepareAhead({
           {status.last.failed ? `, ${status.last.failed} couldn't be written (students' first visit will write them)` : ""}.
         </p>
       )}
-      {canRun && missing > 0 && (
-        <form action={prepareLessons} className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <span className="text-sm font-medium">Languages:</span>
-          {LANGS.map((l) => (
-            <label key={l} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name={`lang_${l}`} defaultChecked={l !== "hi"} className="size-5" />
-              {LANG_NAME_EN[l]}
-            </label>
-          ))}
-          <SubmitButton className={primaryBtn} pendingText="Sending… (this can take a minute)">
-            Prepare the missing lessons
-          </SubmitButton>
-          <p className="w-full text-xs text-slate-500">
-            Rough cost at half price: about US$0.10 to 0.50 per lesson, more for long study material and for Telugu and Hindi. Each lesson is
-            paid for once. Chapters already being written aren&apos;t sent again.
-          </p>
-        </form>
-      )}
+      {canRun && missing > 0 && <PrepareLessonsPicker grades={grades} />}
       {canRun && missing === 0 && <p className="mt-3 text-sm font-medium text-green-800">Every chapter has its lesson in all three languages.</p>}
     </section>
   );
@@ -249,6 +236,26 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
         })),
     }))
     .filter((g) => g.subjects.length);
+  const queuedFor = (chapterId: string) => LANGS.filter((l) => preparing?.queued.has(lessonId(chapterId, l)));
+  const prepareGrades: PrepareGrade[] = curriculum
+    .map((g) => ({
+      id: g.id,
+      label: gradeLabel(g),
+      subjects: g.subjects
+        .filter((s) => s.chapters.length)
+        .map((s) => ({
+          id: s.id,
+          name: `${s.icon} ${s.name_en}`,
+          chapters: s.chapters.map((c) => ({
+            id: c.id,
+            label: chapterNumberLabel(c),
+            title: c.title_en,
+            ready: ready.get(c.id) ?? [],
+            queued: queuedFor(c.id),
+          })),
+        })),
+    }))
+    .filter((g) => g.subjects.length);
   const tutors = data ?? [];
   const next = Math.max(0, ...tutors.map((t) => t.position)) + 1;
   const allSet = setup.ai && setup.voice && setup.storage;
@@ -288,7 +295,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
           <TutorCheck />
         </section>
 
-        <PrepareAhead status={preparing} totals={totals} chapterCount={chapterIds.size} canRun={aiOn} />
+        <PrepareAhead status={preparing} totals={totals} chapterCount={chapterIds.size} canRun={aiOn} grades={prepareGrades} />
 
         {!!flagged?.length && (
           <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">

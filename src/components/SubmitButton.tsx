@@ -17,6 +17,7 @@ export function SubmitButton({
   className = "",
   name,
   value,
+  disabled = false,
 }: {
   children: React.ReactNode;
   pendingText?: string;
@@ -24,6 +25,8 @@ export function SubmitButton({
   className?: string;
   name?: string;
   value?: string;
+  /** Can't be pressed (for example while nothing is chosen yet). */
+  disabled?: boolean;
 }) {
   const { pending, data } = useFormStatus();
   const [asking, setAsking] = useState(false);
@@ -39,7 +42,7 @@ export function SubmitButton({
       type="submit"
       name={name}
       value={value}
-      disabled={pending}
+      disabled={pending || disabled}
       aria-busy={mine || undefined}
       onClick={(e) => {
         if (confirm && !asking) {
@@ -47,7 +50,7 @@ export function SubmitButton({
           setAsking(true);
         }
       }}
-      className={`inline-flex items-center justify-center gap-2 disabled:cursor-wait disabled:opacity-70 ${className} ${
+      className={`inline-flex items-center justify-center gap-2 ${pending ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"} disabled:opacity-70 ${className} ${
         asking && !pending ? "ring-2 ring-red-400" : ""
       }`}
     >

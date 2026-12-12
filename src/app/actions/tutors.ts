@@ -103,14 +103,16 @@ export async function startLesson(fd: FormData) {
 }
 
 /**
- * Admins send every missing lesson, in the languages ticked, to be written ahead of time at half price.
+ * Admins send the lessons they picked (chapters and languages) to be written ahead of time at half price.
+ * Only what was ticked is sent; lessons already written or on their way are skipped.
  * Lessons are saved when the Tutors tab is opened after they're ready (usually within an hour).
  */
 export async function prepareLessons(fd: FormData) {
   const me = await getProfile();
   if (me?.role !== "admin") redirect("/");
-  const langs = LANGS.filter((l) => fd.get(`lang_${l}`) === "on");
-  if (!langs.length) done(PAGE, "Tick at least one language.");
+  const langs = LANGS.filter((l) => fd.getAll("lang").includes(l));
+  const ticked = new Set(fd.getAll("chapter").map(String));
+  if (!langs.length || !ticked.size) done(PAGE, "Tick at least one language and one chapter.");
   if (!isAiConfigured || !isServiceConfigured) done(PAGE, "The tutors aren't set up yet (see the setup list on this page).");
 
   const supabase = await createClient();
@@ -122,9 +124,10 @@ export async function prepareLessons(fd: FormData) {
   const have = new Set((written ?? []).map((l) => lessonId(l.chapter_id, l.lang)));
   const items = curriculum
     .flatMap((g) => g.subjects.flatMap((s) => s.chapters))
+    .filter((c) => ticked.has(c.id))
     .flatMap((c) => langs.map((lang) => ({ chapterId: c.id, lang })))
     .filter(({ chapterId, lang }) => !have.has(lessonId(chapterId, lang)) && !status.queued.has(lessonId(chapterId, lang)));
-  if (!items.length) done(PAGE, "Every lesson in those languages is already written or on its way.");
+  if (!items.length) done(PAGE, "Everything you ticked is already written or on its way.");
 
   const result = await startPreparing(items, me.email);
   if ("problem" in result) done(PAGE, `Couldn't start preparing the lessons. ${result.problem}`);
