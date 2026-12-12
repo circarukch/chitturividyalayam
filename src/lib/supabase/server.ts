@@ -10,7 +10,8 @@ import { TERMS_VERSION } from "@/lib/terms";
 
 export type Role = "admin" | "student" | "principal" | "teacher";
 export type Status = "pending" | "approved" | "rejected";
-export type Profile = { id: string; email: string; role: Role; status: Status };
+/** `name` is the student's name or the staff member's full name (null until they give one). */
+export type Profile = { id: string; email: string; role: Role; status: Status; name?: string | null };
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -45,12 +46,14 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
     userId = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
   }
   if (!userId) return null;
-  const { data: profile } = await supabase
+  const { data } = await supabase
     .from("profiles")
-    .select("id, email, role, status")
+    .select("id, email, role, status, student_name, full_name")
     .eq("id", userId)
-    .maybeSingle<Profile>();
-  return profile ?? null;
+    .maybeSingle<Profile & { student_name: string | null; full_name: string | null }>();
+  if (!data) return null;
+  const { student_name, full_name, ...profile } = data;
+  return { ...profile, name: student_name ?? full_name ?? null };
 });
 
 /** Where a signed-in user belongs. */
