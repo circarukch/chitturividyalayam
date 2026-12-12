@@ -6,6 +6,7 @@ import { ConsentEmailForm } from "@/components/ConsentEmailForm";
 import { hasConsent, latestConsents } from "@/lib/consent";
 import { PreviewOff } from "@/components/PreviewBanner";
 import { viewedFor } from "@/lib/view-as";
+import { greeting } from "@/lib/greeting";
 
 export const metadata: Metadata = { title: "Choose a grade" };
 
@@ -49,7 +50,8 @@ export default async function StudentHome() {
             )}
           </section>
         )}
-        <h1 className="text-2xl font-bold sm:text-3xl">Which grade do you want to study?</h1>
+        <p data-testid="greeting" className="text-xl font-semibold text-brand-dark sm:text-2xl">{greeting(profile?.name)}</p>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Which grade do you want to study?</h1>
         <p lang="te" className="mt-1 text-slate-600">మీరు ఏ తరగతి చదవాలనుకుంటున్నారు?</p>
         {!grades.length && <p className="mt-6 text-slate-600">Grades will appear here soon.</p>}
         <ul className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">

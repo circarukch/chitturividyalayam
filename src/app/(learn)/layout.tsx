@@ -16,7 +16,6 @@ export default async function LearnLayout({ children }: { children: React.ReactN
       {asStudent && <PreviewBanner what="Student dashboard" who={who ? (who.name ?? who.email) : null} />}
       <TopBar
         email={asStudent ? (who?.email ?? "") : me.email}
-        name={asStudent ? (who?.name ?? null) : me.name}
         label={me.role === "admin" && !asStudent ? "Admin" : undefined}
         home={asStudent ? "/home" : homeFor(me)}
         profile={me.role === "student" || Boolean(asStudent && who)}
