@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { Spinner } from "./PageLoading";
 
 type Result = { ok: boolean; message: string };
-type Results = { claude: Result; voice: Result; storage: Result };
+type Results = { claude: Result; voice: Result; storage: Result; students: Result };
 
 const ROWS: { key: keyof Results; label: string }[] = [
   { key: "claude", label: "Claude (writes lessons and answers)" },
   { key: "voice", label: "Sarvam AI (tutor voices)" },
   { key: "storage", label: "Saving lessons and recordings" },
+  { key: "students", label: "Tutors students can choose" },
 ];
 
 /** Admins press this to see, right now, whether the tutors can write, speak and save. */
