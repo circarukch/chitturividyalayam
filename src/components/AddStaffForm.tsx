@@ -20,12 +20,12 @@ export function AddStaffForm() {
       <fieldset className="sm:col-span-2">
         <legend className="mb-1 text-sm font-medium">Role</legend>
         <div className="grid gap-2 sm:grid-cols-3">
-          {STAFF_ROLES.map((r, i) => (
+          {STAFF_ROLES.map((r) => (
             <label
               key={r}
               className="flex cursor-pointer gap-3 rounded-xl border border-slate-300 bg-white p-3 has-[:checked]:border-brand has-[:checked]:ring-2 has-[:checked]:ring-brand/30"
             >
-              <input type="radio" name="role" value={r} defaultChecked={i === 0} className="mt-1 accent-brand" />
+              <input type="radio" name="role" value={r} required className="mt-1 accent-brand" />
               <span>
                 <span className="block text-sm font-semibold">{ROLE_LABELS[r]}</span>
                 <span className="block text-xs text-slate-500">{ROLE_HINTS[r]}</span>

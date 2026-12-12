@@ -6,7 +6,7 @@ import { changeRole, setStaffAccess } from "@/app/actions/staff";
 import { ROLE_LABELS, STAFF_ROLES, type StaffRole } from "@/lib/staff";
 import { createClient, requireProfile, type Status } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Staff & roles" };
+export const metadata: Metadata = { title: "Staff & Roles" };
 
 type Row = { id: string; email: string; role: StaffRole; status: Status; full_name: string | null; created_at: string };
 
@@ -29,7 +29,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="text-2xl font-bold sm:text-3xl">Staff &amp; roles</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">Staff &amp; Roles</h1>
       <p className="mt-1 text-slate-600">
         Add the people who run the school on this site. They log in with their email and a code, like students, and need no approval.
         Teachers here are real people. The AI tutors are on the Tutors tab.
