@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import logo from "../../../../public/logo.png";
 import { giveConsent, withdrawConsent } from "@/app/actions/consent";
 import { CONSENT_COLUMNS, RELATIONS, relationLabel, type Consent } from "@/lib/consent";
@@ -39,9 +40,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-slate-50">
       <main className="mx-auto max-w-2xl px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-center gap-3 font-bold text-brand-dark">
-          <Image src={logo} alt="" width={48} height={48} className="size-12" />
-          Chitturi Vidyalayam
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 font-bold text-brand-dark">
+            <Image src={logo} alt="" width={48} height={48} className="size-12" />
+            Chitturi Vidyalayam
+          </div>
+          <ThemeToggle />
         </div>
         {children}
       </main>

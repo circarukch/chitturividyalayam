@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import Image from "next/image";
 import logo from "../../../public/logo.png";
 
@@ -18,11 +19,14 @@ export default function SafetyPage() {
   return (
     <div className="min-h-dvh bg-slate-50">
       <main className="mx-auto max-w-3xl px-4 py-10">
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full reload lands on the right home page */}
-        <a href="/" className="flex items-center gap-3 font-bold text-brand-dark">
-          <Image src={logo} alt="" width={40} height={40} className="size-10" />
-          Chitturi Vidyalayam
-        </a>
+        <div className="flex items-center justify-between gap-3">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full reload lands on the right home page */}
+          <a href="/" className="flex items-center gap-3 font-bold text-brand-dark">
+            <Image src={logo} alt="" width={40} height={40} className="size-10" />
+            Chitturi Vidyalayam
+          </a>
+          <ThemeToggle />
+        </div>
         <h1 className="mt-6 text-2xl font-bold sm:text-3xl">Student safety and AI tutors</h1>
         <p lang="te" className="mt-1 text-slate-600">విద్యార్థుల భద్రత మరియు AI ట్యూటర్లు</p>
 

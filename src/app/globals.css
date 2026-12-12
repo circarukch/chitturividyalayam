@@ -1,47 +1,233 @@
 @import "tailwindcss";
 
 @theme inline {
-  /*
-   * Calm, low-glare palette: soft warm whites instead of pure white, muted blue and orange,
-   * and dark grey text instead of black. Easier on the eyes over long study sessions.
-   */
-  --color-brand: #2f5f8a;
-  --color-brand-dark: #234a6c;
-  --color-brand-light: #e3ebf2;
-  --color-accent: #c26a32;
-  --color-accent-dark: #9a5226;
-  /* The three colours of the school logo, top to bottom, slightly softened for the divider. */
-  --color-logo-navy: #2a4691;
-  --color-logo-sky: #4d93c8;
-  --color-logo-orange: #d0793f;
-
-  /* Softer versions of the Tailwind colours the pages use. */
-  --color-white: #fbfaf7;
-  --color-slate-50: #f3f2ee;
-  --color-slate-100: #ebe9e4;
-  --color-slate-200: #dfdcd5;
-  --color-slate-300: #cbc7be;
-  --color-slate-400: #9c998f;
-  --color-slate-500: #6d6b64;
-  --color-slate-600: #55544f;
-  --color-slate-700: #44443f;
-  --color-slate-800: #343531;
-  --color-slate-900: #2a2c2b;
-  --color-orange-50: #f8efe6;
-  --color-orange-100: #f1e0cf;
-  --color-orange-200: #e5c8ab;
-  --color-orange-600: #c26a32;
-  --color-orange-900: #6e3b1c;
-  --color-blue-50: #e9eff5;
-  --color-blue-100: #dbe5ef;
-  --color-blue-200: #c3d3e3;
-  --color-sky-50: #eaf2f7;
-  --color-sky-200: #c4dbea;
-  --color-red-600: #b44a43;
-  --color-red-700: #9c3f39;
-  --color-green-700: #3f7a52;
+  /* Every colour comes from a variable below, so the light and dark themes can swap them. */
+  --color-brand: var(--c-brand);
+  --color-brand-dark: var(--c-brand-dark);
+  --color-brand-light: var(--c-brand-light);
+  --color-accent: var(--c-accent);
+  --color-accent-dark: var(--c-accent-dark);
+  --color-logo-navy: var(--c-logo-navy);
+  --color-logo-sky: var(--c-logo-sky);
+  --color-logo-orange: var(--c-logo-orange);
+  --color-white: var(--c-white);
+  --color-slate-50: var(--c-slate-50);
+  --color-slate-100: var(--c-slate-100);
+  --color-slate-200: var(--c-slate-200);
+  --color-slate-300: var(--c-slate-300);
+  --color-slate-400: var(--c-slate-400);
+  --color-slate-500: var(--c-slate-500);
+  --color-slate-600: var(--c-slate-600);
+  --color-slate-700: var(--c-slate-700);
+  --color-slate-800: var(--c-slate-800);
+  --color-slate-900: var(--c-slate-900);
+  --color-orange-50: var(--c-orange-50);
+  --color-orange-100: var(--c-orange-100);
+  --color-orange-200: var(--c-orange-200);
+  --color-orange-600: var(--c-orange-600);
+  --color-orange-900: var(--c-orange-900);
+  --color-blue-50: var(--c-blue-50);
+  --color-blue-100: var(--c-blue-100);
+  --color-blue-200: var(--c-blue-200);
+  --color-sky-50: var(--c-sky-50);
+  --color-sky-200: var(--c-sky-200);
+  --color-red-50: var(--c-red-50);
+  --color-red-100: var(--c-red-100);
+  --color-red-200: var(--c-red-200);
+  --color-red-300: var(--c-red-300);
+  --color-red-600: var(--c-red-600);
+  --color-red-700: var(--c-red-700);
+  --color-red-800: var(--c-red-800);
+  --color-red-900: var(--c-red-900);
+  --color-green-50: var(--c-green-50);
+  --color-green-100: var(--c-green-100);
+  --color-green-200: var(--c-green-200);
+  --color-green-700: var(--c-green-700);
+  --color-green-800: var(--c-green-800);
+  --color-green-900: var(--c-green-900);
+  --color-amber-50: var(--c-amber-50);
+  --color-amber-100: var(--c-amber-100);
+  --color-amber-200: var(--c-amber-200);
+  --color-amber-300: var(--c-amber-300);
+  --color-amber-900: var(--c-amber-900);
   --font-sans: var(--font-noto-sans), var(--font-noto-telugu), system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
+}
+
+/*
+ * Light theme: calm, low-glare colours (soft warm whites, muted blue and orange, dark grey text).
+ * Dark theme: dark grey, never pure black, with soft light text. It follows the device's dark mode
+ * unless the user picks Light or Dark with the switch (saved in this browser).
+ */
+:root {
+  color-scheme: light;
+  --c-brand: #2f5f8a;
+  --c-brand-dark: #234a6c;
+  --c-brand-light: #e3ebf2;
+  --c-accent: #c26a32;
+  --c-accent-dark: #9a5226;
+  --c-logo-navy: #2a4691;
+  --c-logo-sky: #4d93c8;
+  --c-logo-orange: #d0793f;
+  --c-white: #fbfaf7;
+  --c-slate-50: #f3f2ee;
+  --c-slate-100: #ebe9e4;
+  --c-slate-200: #dfdcd5;
+  --c-slate-300: #cbc7be;
+  --c-slate-400: #9c998f;
+  --c-slate-500: #6d6b64;
+  --c-slate-600: #55544f;
+  --c-slate-700: #44443f;
+  --c-slate-800: #343531;
+  --c-slate-900: #2a2c2b;
+  --c-orange-50: #f8efe6;
+  --c-orange-100: #f1e0cf;
+  --c-orange-200: #e5c8ab;
+  --c-orange-600: #c26a32;
+  --c-orange-900: #6e3b1c;
+  --c-blue-50: #e9eff5;
+  --c-blue-100: #dbe5ef;
+  --c-blue-200: #c3d3e3;
+  --c-sky-50: #eaf2f7;
+  --c-sky-200: #c4dbea;
+  --c-red-50: oklch(97.1% 0.013 17.38);
+  --c-red-100: oklch(93.6% 0.032 17.717);
+  --c-red-200: oklch(88.5% 0.062 18.334);
+  --c-red-300: oklch(80.8% 0.114 19.571);
+  --c-red-600: #b44a43;
+  --c-red-700: #9c3f39;
+  --c-red-800: oklch(44.4% 0.177 26.899);
+  --c-red-900: oklch(39.6% 0.141 25.723);
+  --c-green-50: oklch(98.2% 0.018 155.826);
+  --c-green-100: oklch(96.2% 0.044 156.743);
+  --c-green-200: oklch(92.5% 0.084 155.995);
+  --c-green-700: #3f7a52;
+  --c-green-800: oklch(44.8% 0.119 151.328);
+  --c-green-900: oklch(39.3% 0.095 152.535);
+  --c-amber-50: oklch(98.7% 0.022 95.277);
+  --c-amber-100: oklch(96.2% 0.059 95.617);
+  --c-amber-200: oklch(92.4% 0.12 95.746);
+  --c-amber-300: oklch(87.9% 0.169 91.605);
+  --c-amber-900: oklch(41.4% 0.112 45.904);
+  --c-page: #f1efea;
+  --c-text: #2a2c2b;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-brand: #7fa8cf;
+  --c-brand-dark: #a9c6e2;
+  --c-brand-light: #26384a;
+  --c-accent: #d9935f;
+  --c-accent-dark: #e8ad80;
+  --c-logo-navy: #3d5aa8;
+  --c-logo-sky: #5a9bcc;
+  --c-logo-orange: #c8784a;
+  --c-white: #272a2e;
+  --c-slate-50: #202326;
+  --c-slate-100: #2f3337;
+  --c-slate-200: #3a3e43;
+  --c-slate-300: #4a4f55;
+  --c-slate-400: #6f747a;
+  --c-slate-500: #9a9ea3;
+  --c-slate-600: #b4b7bb;
+  --c-slate-700: #c8cacd;
+  --c-slate-800: #d8d9db;
+  --c-slate-900: #e6e5e2;
+  --c-orange-50: #3a2c22;
+  --c-orange-100: #47352a;
+  --c-orange-200: #5e4535;
+  --c-orange-600: #d9935f;
+  --c-orange-900: #f0c9a8;
+  --c-blue-50: #243240;
+  --c-blue-100: #2b3b4c;
+  --c-blue-200: #3a4f64;
+  --c-sky-50: #22323d;
+  --c-sky-200: #34505f;
+  --c-red-50: #3b2424;
+  --c-red-100: #4a2c2c;
+  --c-red-200: #5e3636;
+  --c-red-300: #7a4444;
+  --c-red-600: #d97a72;
+  --c-red-700: #e8938b;
+  --c-red-800: #f0aaa3;
+  --c-red-900: #f5c2bc;
+  --c-green-50: #22332a;
+  --c-green-100: #2a4033;
+  --c-green-200: #375443;
+  --c-green-700: #8cc59e;
+  --c-green-800: #a6d4b4;
+  --c-green-900: #c0e2ca;
+  --c-amber-50: #36301f;
+  --c-amber-100: #433b25;
+  --c-amber-200: #574c2f;
+  --c-amber-300: #6e5f39;
+  --c-amber-900: #f0dca5;
+  --c-page: #1e2124;
+  --c-text: #e6e5e2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-brand: #7fa8cf;
+    --c-brand-dark: #a9c6e2;
+    --c-brand-light: #26384a;
+    --c-accent: #d9935f;
+    --c-accent-dark: #e8ad80;
+    --c-logo-navy: #3d5aa8;
+    --c-logo-sky: #5a9bcc;
+    --c-logo-orange: #c8784a;
+    --c-white: #272a2e;
+    --c-slate-50: #202326;
+    --c-slate-100: #2f3337;
+    --c-slate-200: #3a3e43;
+    --c-slate-300: #4a4f55;
+    --c-slate-400: #6f747a;
+    --c-slate-500: #9a9ea3;
+    --c-slate-600: #b4b7bb;
+    --c-slate-700: #c8cacd;
+    --c-slate-800: #d8d9db;
+    --c-slate-900: #e6e5e2;
+    --c-orange-50: #3a2c22;
+    --c-orange-100: #47352a;
+    --c-orange-200: #5e4535;
+    --c-orange-600: #d9935f;
+    --c-orange-900: #f0c9a8;
+    --c-blue-50: #243240;
+    --c-blue-100: #2b3b4c;
+    --c-blue-200: #3a4f64;
+    --c-sky-50: #22323d;
+    --c-sky-200: #34505f;
+    --c-red-50: #3b2424;
+    --c-red-100: #4a2c2c;
+    --c-red-200: #5e3636;
+    --c-red-300: #7a4444;
+    --c-red-600: #d97a72;
+    --c-red-700: #e8938b;
+    --c-red-800: #f0aaa3;
+    --c-red-900: #f5c2bc;
+    --c-green-50: #22332a;
+    --c-green-100: #2a4033;
+    --c-green-200: #375443;
+    --c-green-700: #8cc59e;
+    --c-green-800: #a6d4b4;
+    --c-green-900: #c0e2ca;
+    --c-amber-50: #36301f;
+    --c-amber-100: #433b25;
+    --c-amber-200: #574c2f;
+    --c-amber-300: #6e5f39;
+    --c-amber-900: #f0dca5;
+    --c-page: #1e2124;
+    --c-text: #e6e5e2;
+  }
+}
+
+/* The theme switch shows the theme you would switch to. */
+.theme-to-light { display: none; }
+:root[data-theme="dark"] .theme-to-light { display: inline; }
+:root[data-theme="dark"] .theme-to-dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-to-light { display: inline; }
+  :root:not([data-theme="light"]) .theme-to-dark { display: none; }
 }
 
 html {
@@ -50,8 +236,8 @@ html {
 }
 
 body {
-  background: #f1efea;
-  color: #2a2c2b;
+  background: var(--c-page);
+  color: var(--c-text);
   font-family: var(--font-sans);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -106,20 +292,20 @@ body {
   margin: 0.25rem 0;
 }
 .lesson strong {
-  color: #2a2c2b;
+  color: var(--c-text);
 }
 .lesson blockquote {
   margin: 1rem 0;
-  border-left: 4px solid #f59e0b;
+  border-left: 4px solid var(--c-accent);
   border-radius: 0.75rem;
-  background: #fffbeb;
+  background: var(--c-amber-50);
   padding: 0.6rem 1rem;
-  color: #78350f;
+  color: var(--c-amber-900);
 }
 .lesson blockquote p {
   margin: 0;
 }
 .lesson hr {
   margin: 1.25rem 0;
-  border-color: #e2e8f0;
+  border-color: var(--c-slate-200);
 }
