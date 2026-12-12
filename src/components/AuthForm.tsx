@@ -71,6 +71,7 @@ export function AuthForm() {
             className={field}
           />
         </label>
+        {mode === "signup" && <TermsTick />}
         {sent.error && sent.mode === mode && (
           <p role="alert" className="text-sm text-red-700">{sent.error}</p>
         )}
@@ -99,6 +100,7 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
       <form action={verifyAction} className="mt-6 space-y-4">
         <input type="hidden" name="email" value={sent.email} />
         <input type="hidden" name="mode" value={sent.mode} />
+        {sent.agreed && <input type="hidden" name="terms" value="yes" />}
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Code</span>
           <input
@@ -112,24 +114,6 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
             className={`${field} text-center text-2xl tracking-[0.4em] tabular-nums`}
           />
         </label>
-        {sent.mode === "signup" && (
-          <label className="flex items-start gap-3 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              name="terms"
-              value="yes"
-              required
-              className="mt-0.5 size-5 shrink-0 accent-[var(--color-brand)]"
-            />
-            <span>
-              I have read and agree to the{" "}
-              <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-brand underline">
-                Terms and Conditions
-              </a>
-              .
-            </span>
-          </label>
-        )}
         {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
         <button disabled={verifying} className={MODES[sent.mode].primary}>
           {verifying ? "Checking…" : sent.mode === "signup" ? "Verify and sign up" : "Verify and log in"}
@@ -139,5 +123,21 @@ function CodeStep({ sent, onBack }: { sent: AuthState; onBack: () => void }) {
         Use a different email or send a new code
       </button>
     </div>
+  );
+}
+
+/** Required "I agree" tick box with a link to the full terms (opens in a new tab). */
+export function TermsTick() {
+  return (
+    <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+      <input type="checkbox" name="terms" value="yes" required className="mt-0.5 size-5 shrink-0 accent-[var(--color-brand)]" />
+      <span>
+        I have read and agree to the{" "}
+        <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-brand underline">
+          Terms and Conditions
+        </a>
+        .
+      </span>
+    </label>
   );
 }

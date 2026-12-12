@@ -17,6 +17,8 @@ export type AuthState = {
   sentAt?: number;
   /** Set when someone pressed Sign up with an email that already has an account. */
   notice?: string;
+  /** Ticked "I agree to the Terms and Conditions" on the sign-up form. */
+  agreed?: boolean;
 };
 
 export type VerifyState = { error?: string };
@@ -43,6 +45,10 @@ export async function sendCode(prev: AuthState, formData: FormData): Promise<Aut
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!EMAIL.test(email)) return { step: "email", mode, email, error: "Please enter a valid email address." };
   if (!isAuthConfigured) return { step: "email", mode, email, error: "Sign-in isn't switched on yet." };
+  const agreed = formData.get("terms") === "yes";
+  if (mode === "signup" && !agreed) {
+    return { step: "email", mode, email, error: "Please tick the box to agree to the Terms and Conditions." };
+  }
 
   // Sign up with an email that already has an account: treat it as a log in, and say so.
   let notice: string | undefined;
@@ -57,7 +63,7 @@ export async function sendCode(prev: AuthState, formData: FormData): Promise<Aut
     if (mode === "signup") notice = "This email is already linked to a student's account, so we sent you a code to log in instead.";
     const sent = await sendLinkedCode(target, email);
     if (sent.error) return { step: "email", mode, email, error: sent.error };
-    return { step: "code", mode: "login", email, notice, sentAt: Date.now() };
+    return { step: "code", mode: "login", email, notice, agreed, sentAt: Date.now() };
   }
   if (mode === "login" && target.kind === "shared") {
     return {
@@ -93,7 +99,7 @@ export async function sendCode(prev: AuthState, formData: FormData): Promise<Aut
     }
     return { step: "email", mode, email, error: "We couldn't send the code. Please try again." };
   }
-  return { step: "code", mode, email, notice, sentAt: Date.now() };
+  return { step: "code", mode, email, notice, agreed, sentAt: Date.now() };
 }
 
 /** Step 2: check the code from the email and sign in. */
@@ -102,9 +108,8 @@ export async function verifyCode(_prev: VerifyState, formData: FormData): Promis
   const token = String(formData.get("code") ?? "").replace(/\s/g, "");
   if (!/^\d{6,8}$/.test(token)) return { error: "Enter the code from your email." };
   const signingUp = formData.get("mode") === "signup";
-  if (signingUp && formData.get("terms") !== "yes") {
-    return { error: "Please tick the box to agree to the Terms and Conditions." };
-  }
+  const agreed = formData.get("terms") === "yes";
+  if (signingUp && !agreed) return { error: "Please go back and tick the box to agree to the Terms and Conditions." };
 
   // A code sent to the account's other email is checked against the account's sign-up email.
   let accountEmail = email;
@@ -117,12 +122,35 @@ export async function verifyCode(_prev: VerifyState, formData: FormData): Promis
   if (error || !data.user) return { error: "That code is wrong or has expired. Check the email or send a new code." };
   const [{ data: profile }] = await Promise.all([
     supabase.from("profiles").select("id, email, role, status").eq("id", data.user.id).maybeSingle<Profile>(),
-    // Kept on the account itself, so no database change is needed.
-    signingUp
-      ? supabase.auth.updateUser({ data: { terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION } })
-      : null,
+    agreed ? recordTermsAgreement(supabase) : null,
   ]);
   // Straight to the right page, instead of via the front page and a second redirect.
+  redirect(profile ? homeFor(profile) : "/");
+}
+
+/**
+ * Saves the agreement on the account itself (no database change needed), then refreshes the
+ * login so pages see it straight away.
+ */
+async function recordTermsAgreement(supabase: Awaited<ReturnType<typeof createClient>>) {
+  await supabase.auth.updateUser({ data: { terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION } });
+  await supabase.auth.refreshSession();
+}
+
+export type AgreeState = { error?: string };
+
+/** Accounts made before the tick box (or before the terms changed) agree here once. */
+export async function agreeToTerms(_prev: AgreeState, formData: FormData): Promise<AgreeState> {
+  if (formData.get("terms") !== "yes") return { error: "Please tick the box to agree to the Terms and Conditions." };
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) redirect("/");
+  await recordTermsAgreement(supabase);
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, email, role, status")
+    .eq("id", data.user.id)
+    .maybeSingle<Profile>();
   redirect(profile ? homeFor(profile) : "/");
 }
 
