@@ -4,12 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { speechUrl, voiceProblemForAdmin } from "@/lib/tts";
 import { reportProblem } from "@/lib/tutor-status";
 import { getTutor, json, learner, savedLesson, setup } from "@/lib/tutor-server";
-<<<<<<< HEAD
-import { ALL_VOICES, isLang, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
-import { payer, type UsageContext } from "@/lib/usage/log";
-=======
 import { ALL_VOICES, isLang, lessonGreeting, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
->>>>>>> origin/main
+import { payer, type UsageContext } from "@/lib/usage/log";
 
 export const maxDuration = 60;
 
