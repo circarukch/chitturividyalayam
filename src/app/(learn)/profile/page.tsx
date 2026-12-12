@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ConsentEmailForm } from "@/components/ConsentEmailForm";
+import { AddStudentEmail } from "@/components/AddStudentEmail";
 import { hasConsent, latestConsents, relationLabel } from "@/lib/consent";
 import { findLoginTarget } from "@/lib/login-email";
 import { createClient, requireProfile } from "@/lib/supabase/server";
@@ -57,7 +58,7 @@ export default async function ProfilePage() {
       title: "Student",
       rows: [
         ["Name", d.student_name ?? "Not given"],
-        ["Email", emailRow(d.student_email, studentNote)],
+        ["Email", d.student_email ? emailRow(d.student_email, studentNote) : <AddStudentEmail key="add" />],
         ["Current school", d.school_name ?? "Not given"],
         [
           "School ID card",
@@ -130,7 +131,7 @@ export default async function ProfilePage() {
       )}
 
       <p className="mt-6 rounded-2xl bg-slate-100 p-4 text-sm text-slate-700">
-        Is something wrong? Please ask your school to correct it. The login code always goes only to the email you type on the
+        Is something else wrong? Please ask your school to correct it. The login code always goes only to the email you type on the
         login page.
       </p>
     </main>
