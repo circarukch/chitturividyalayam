@@ -34,7 +34,7 @@ function ProblemNote({ title, problem }: { title: string; problem: Problem | nul
   );
 }
 
-function PrepareAhead({
+function LessonsSection({
   status,
   totals,
   chapterCount,
@@ -47,43 +47,58 @@ function PrepareAhead({
   chapterCount: number;
   canRun: boolean;
 }) {
-  const missing = LANGS.reduce((n, l) => n + Math.max(0, chapterCount - totals[l]), 0);
+  const pending = status?.pending ?? [];
+  const sent = pending.reduce((n, b) => n + b.count, 0);
+  const done = pending.reduce((n, b) => n + b.done, 0);
   return (
-    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="font-semibold">Prepare lessons ahead</h2>
+    <section id="lessons" className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <h2 className="text-lg font-semibold">Lessons</h2>
       <p className="mt-1 text-sm text-slate-600">
-        A lesson is written once per chapter and language, then saved for every student. If it isn&apos;t ready, the first student to
-        open that chapter waits a minute or two while it&apos;s written. Choose the chapters and languages below and they&apos;re written in one
-        go, at half Anthropic&apos;s normal price, so no student waits. Nothing is written until you choose it.
+        A lesson is written once for each chapter and language, then saved for every student. A chapter that is <strong>Ready</strong>{" "}
+        opens straight away. If it is <strong>Not prepared</strong>, the first student to open it waits a minute or two while it is written.
+        Tick chapters below to prepare them ahead, at half Anthropic&apos;s normal price.
       </p>
-      <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+
+      <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
         {LANGS.map((l) => (
           <li key={l} className="rounded-xl bg-slate-50 p-3">
             <span className="font-semibold">{LANG_NAME_EN[l]}</span>
-            <span className="block text-slate-600">
-              {totals[l]} of {chapterCount} chapters ready
+            <span className="mt-1 block">
+              <span className="text-2xl font-bold">{totals[l]}</span>
+              <span className="text-slate-600"> of {chapterCount} chapters ready</span>
+            </span>
+            <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-200">
+              <span className="block h-full rounded-full bg-green-700" style={{ width: `${chapterCount ? (totals[l] / chapterCount) * 100 : 0}%` }} />
             </span>
           </li>
         ))}
       </ul>
-      {!!status?.pending.length && (
-        <div role="status" className="mt-3 rounded-xl bg-brand-light p-3 text-sm text-brand-dark">
-          {status.pending.map((b) => (
-            <p key={b.id}>
-              Being written: {b.done} of {b.count} done (sent {when(b.created_at)}). Open this tab again later and finished lessons are
-              saved.
-            </p>
-          ))}
+
+      {pending.length > 0 && (
+        <div role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-semibold">
+            Being prepared: {done} of {sent} lesson{sent === 1 ? "" : "s"} written
+          </p>
+          <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-amber-200">
+            <span className="block h-full rounded-full bg-amber-900" style={{ width: `${sent ? (done / sent) * 100 : 0}%` }} />
+          </span>
+          <p className="mt-2">
+            Sent {when(pending[0].created_at)}. Lessons are usually ready within an hour (at most 24 hours), and are saved when this page is
+            opened.{" "}
+            <a href="/admin/tutors#lessons" className="font-semibold underline">
+              Check again now
+            </a>
+          </p>
         </div>
       )}
-      {status?.last && !status.pending.length && (
-        <p className="mt-3 text-sm text-slate-600">
-          Last batch finished {when(status.last.finished_at)}: {status.last.saved} lesson{status.last.saved === 1 ? "" : "s"} saved
-          {status.last.failed ? `, ${status.last.failed} couldn't be written (students' first visit will write them)` : ""}.
+      {status?.last && !pending.length && (
+        <p className="mt-4 text-sm text-slate-600">
+          Last preparation finished {when(status.last.finished_at)}: {status.last.saved} lesson{status.last.saved === 1 ? "" : "s"} saved
+          {status.last.failed ? `, ${status.last.failed} couldn't be written (shown below; you can tick them and try again)` : ""}.
         </p>
       )}
-      {canRun && missing > 0 && <PrepareLessonsPicker grades={grades} />}
-      {canRun && missing === 0 && <p className="mt-3 text-sm font-medium text-green-800">Every chapter has its lesson in all three languages.</p>}
+
+      <PrepareLessonsPicker grades={grades} canRun={canRun} />
     </section>
   );
 }
@@ -185,7 +200,8 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
   const supabase = await createClient();
   const since = daysAgo(30);
   const aiOn = setup.ai && setup.storage;
-  const [{ data }, { data: qs }, { data: flagged }, curriculum, { data: written }, claudeProblem, voiceProblem, preparing] = await Promise.all([
+  const [{ data }, { data: qs }, { data: flagged }, curriculum, { data: written }, { data: files }, claudeProblem, voiceProblem, preparing] =
+    await Promise.all([
     supabase.from("tutors").select(TUTOR_COLUMNS).order("position").order("name").returns<Tutor[]>(),
     supabase
       .from("tutor_questions")
@@ -203,6 +219,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
       .returns<Question[]>(),
     getCurriculum(),
     supabase.from("lessons").select("chapter_id, lang").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang }[]>(),
+    supabase.from("materials").select("chapter_id").returns<{ chapter_id: string | null }[]>(),
     readProblem("claude"),
     readProblem("voice"),
     aiOn
@@ -237,6 +254,10 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
     }))
     .filter((g) => g.subjects.length);
   const queuedFor = (chapterId: string) => LANGS.filter((l) => preparing?.queued.has(lessonId(chapterId, l)));
+  const failedIds = new Set(preparing?.last?.failed_items ?? []);
+  const failedFor = (chapterId: string) => LANGS.filter((l) => failedIds.has(lessonId(chapterId, l)));
+  const fileCount = new Map<string, number>();
+  for (const f of files ?? []) if (f.chapter_id) fileCount.set(f.chapter_id, (fileCount.get(f.chapter_id) ?? 0) + 1);
   const prepareGrades: PrepareGrade[] = curriculum
     .map((g) => ({
       id: g.id,
@@ -250,8 +271,10 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
             id: c.id,
             label: chapterNumberLabel(c),
             title: c.title_en,
+            files: fileCount.get(c.id) ?? 0,
             ready: ready.get(c.id) ?? [],
             queued: queuedFor(c.id),
+            failed: failedFor(c.id),
           })),
         })),
     }))
@@ -286,31 +309,10 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
           </section>
         )}
 
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="font-semibold">🎧 Listen to a lesson</h2>
-          <p className="mb-3 text-sm text-slate-600">
-            Pick any chapter, tutor and language to hear the lesson exactly as a student does. This doesn&apos;t change any
-            student&apos;s tutor.
-          </p>
-          <LessonPreviewPicker
-            grades={pickerGrades}
-            tutors={(data ?? []).map((t) => ({ id: t.id, name: t.name, avatar: t.avatar, active: t.active }))}
-          />
-        </section>
 
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="font-semibold">Are the tutors working?</h2>
-          <p className="mb-3 text-sm text-slate-600">
-            Lessons need Anthropic credit and voices need Sarvam AI credit. If either runs out, students see a polite &quot;taking a short
-            break&quot; message, a note appears here, and admins get an email (at most every 6 hours). Each student can ask{" "}
-            {DAILY_QUESTIONS} questions a day.
-          </p>
-          <ProblemNote title="Claude" problem={claudeProblem} />
-          <ProblemNote title="Voices" problem={voiceProblem} />
-          <TutorCheck />
-        </section>
 
-        <PrepareAhead status={preparing} totals={totals} chapterCount={chapterIds.size} canRun={aiOn} grades={prepareGrades} />
+
+
 
         {!!flagged?.length && (
           <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">
@@ -334,7 +336,6 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
             </ul>
           </section>
         )}
-
         {!allSet && (
           <ul className="mt-6 space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm">
             <li className="font-semibold">Setup still needed (Vercel › Settings › Environment Variables, then redeploy):</li>
@@ -343,8 +344,33 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
             <SetupItem ok={setup.voice} label="SARVAM_API_KEY" hint="Sarvam AI gives the tutors their voices." />
           </ul>
         )}
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="text-lg font-semibold">Are the tutors working?</h2>
+          <p className="mb-3 text-sm text-slate-600">
+            Lessons need Anthropic credit and voices need Sarvam AI credit. If either runs out, students see a polite &quot;taking a short
+            break&quot; message, a note appears here, and admins get an email (at most every 6 hours). Each student can ask{" "}
+            {DAILY_QUESTIONS} questions a day.
+          </p>
+          <ProblemNote title="Claude" problem={claudeProblem} />
+          <ProblemNote title="Voices" problem={voiceProblem} />
+          <TutorCheck />
+        </section>
+        <LessonsSection status={preparing} totals={totals} chapterCount={chapterIds.size} canRun={aiOn} grades={prepareGrades} />
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="text-lg font-semibold">Listen to a lesson</h2>
+          <p className="mb-3 text-sm text-slate-600">
+            Pick any chapter, tutor and language to hear the lesson exactly as a student does. This doesn&apos;t change any
+            student&apos;s tutor.
+          </p>
+          <LessonPreviewPicker
+            grades={pickerGrades}
+            tutors={(data ?? []).map((t) => ({ id: t.id, name: t.name, avatar: t.avatar, active: t.active }))}
+          />
+        </section>
 
-        <ul className="mt-6 grid gap-4">
+        <h2 className="mt-10 text-lg font-semibold">Your tutors</h2>
+        <p className="text-sm text-slate-600">Students choose one of the tutors that are switched on.</p>
+        <ul className="mt-3 grid gap-4">
           {tutors.map((t) => (
             <li key={t.id} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-4">

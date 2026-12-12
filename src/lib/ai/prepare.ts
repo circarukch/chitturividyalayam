@@ -99,6 +99,7 @@ export async function collectPrepared(): Promise<PreparingStatus> {
       }
       let saved = 0;
       let failed = 0;
+      const failedItems: string[] = [];
       for await (const r of await client.messages.batches.results(record.id)) {
         const where = parseId(r.custom_id);
         const message = r.result.type === "succeeded" ? r.result.message : null;
@@ -107,15 +108,17 @@ export async function collectPrepared(): Promise<PreparingStatus> {
         const body = message?.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
         if (!where || !message || message.stop_reason === "refusal" || !body || record.tag !== LESSON_TAG) {
           failed++;
+          failedItems.push(r.custom_id);
           continue;
         }
         const { error } = await db.from("lessons").upsert({ chapter_id: where.chapterId, lang: where.lang, body, model: LESSON_TAG });
         if (error) {
           console.error("saving a prepared lesson failed", error);
           failed++;
+          failedItems.push(r.custom_id);
         } else saved++;
       }
-      last = { finished_at: new Date().toISOString(), saved, failed };
+      last = { finished_at: new Date().toISOString(), saved, failed, failed_items: failedItems };
       savedNow += saved;
       changed = true;
     } catch (err) {
