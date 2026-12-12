@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Markdown } from "./Markdown";
-import { useSpeech } from "./useSpeech";
+import { useSpeech, type StartAt } from "./useSpeech";
 import { Spinner } from "./PageLoading";
-import { endsWithThink, pieceText, speechPieces } from "@/lib/speech";
+import { endsWithThink, fingerprint, pieceText, speechPieces } from "@/lib/speech";
+import { clock, locate, pieceLengths, pieceSentences, type Sentence } from "@/lib/lesson-timing";
 import { isLang, LANG_CODE, LANG_LABEL, LANGS, tutorName, type Lang } from "@/lib/tutors";
+
+/** Where a student paused a spoken lesson, as saved on the server. */
+export type SavedProgress = { fp: string; part: number; seconds: number; durations: number[]; finished: boolean; at: string };
+type Spot = { fp: string; part: number; seconds: number; finished: boolean; at: string };
+type Lengths = { fp: string; list: (number | null)[] };
 
 export type TutorCard = { id: string; name: string; name_te: string; name_hi: string; avatar: string; gender: "female" | "male" };
 
@@ -121,7 +127,10 @@ export function TutorLesson({
   backHref,
   initialLang,
   preview,
+  progress = {},
 }: {
+  /** Where this student paused this tutor's lesson before, per language. */
+  progress?: Partial<Record<Lang, SavedProgress>>;
   backHref: string;
   /** Opens in this language (from a link), instead of the last one used. */
   initialLang?: Lang;
@@ -143,7 +152,26 @@ export function TutorLesson({
   const [listening, setListening] = useState(false);
   const canListen = useSyncExternalStore(noSubscribe, () => Boolean(speechRecognition()), () => false);
   const rec = useRef<SpeechRec | null>(null);
-  const { state: speech, toggle, stop } = useSpeech(rate);
+  const [spots, setSpots] = useState<Partial<Record<Lang, Spot>>>(() =>
+    Object.fromEntries(Object.entries(progress).map(([l, p]) => [l, { fp: p.fp, part: p.part, seconds: p.seconds, finished: p.finished, at: p.at }])),
+  );
+  const [lengthsByLang, setLengthsByLang] = useState<Partial<Record<Lang, Lengths>>>(() =>
+    Object.fromEntries(Object.entries(progress).map(([l, p]) => [l, { fp: p.fp, list: p.durations.map((d) => d || null) }])),
+  );
+  /** Facts the speech player's event handlers need, always up to date. */
+  const live = useRef({ lang: "en" as Lang, fp: "", urls: [] as string[] });
+  const onDuration = useCallback((url: string, seconds: number) => {
+    const { lang: l, fp: f, urls } = live.current;
+    const i = urls.indexOf(url);
+    if (i < 0 || !f) return;
+    setLengthsByLang((m) => {
+      const cur = m[l]?.fp === f ? m[l]!.list : [];
+      if (cur[i] && Math.abs(cur[i]! - seconds) < 0.05) return m;
+      const list = urls.map((_, j) => (j === i ? seconds : (cur[j] ?? null)));
+      return { ...m, [l]: { fp: f, list } };
+    });
+  }, []);
+  const { state: speech, toggle, seek, stop } = useSpeech(rate, onDuration);
 
   useEffect(() => {
     if (initialLang) langStore.set(initialLang);
@@ -158,9 +186,49 @@ export function TutorLesson({
   );
   const lessonKey = `lesson:${lang}`;
   const thinkStops = useMemo(() => pieces.map(endsWithThink), [pieces]);
+  const fp = useMemo(() => (lesson && status !== "writing" ? fingerprint(lesson) : ""), [lesson, status]);
+  const texts = useMemo(() => pieces.map(pieceText), [pieces]);
+  const sentences = useMemo(() => pieceSentences(pieces), [pieces]);
+  useEffect(() => {
+    live.current = { lang, fp, urls: lessonUrls };
+  }, [lang, fp, lessonUrls]);
+
+  // What this browser remembers is used when it is newer than the server's copy (or the server couldn't save).
+  useEffect(() => {
+    const fromDevice: Partial<Record<Lang, Spot & { durations?: number[] }>> = {};
+    for (const l of LANGS) {
+      try {
+        const v = JSON.parse(readStore(progressKey(chapterId, tutor.id, l)) ?? "null");
+        if (v && typeof v.part === "number" && typeof v.at === "string") fromDevice[l] = v;
+      } catch {
+        // Unreadable: ignore it.
+      }
+    }
+    if (!Object.keys(fromDevice).length) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage can only be read after the page has loaded
+    setSpots((m) => {
+      const next = { ...m };
+      for (const [l, v] of Object.entries(fromDevice) as [Lang, Spot][]) if (!next[l] || next[l]!.at < v.at) next[l] = v;
+      return next;
+    });
+    setLengthsByLang((m) => {
+      const next = { ...m };
+      for (const [l, v] of Object.entries(fromDevice) as [Lang, Spot & { durations?: number[] }][]) {
+        const known = next[l]?.fp === v.fp ? next[l]!.list.filter(Boolean).length : 0;
+        if (v.durations && v.durations.filter(Boolean).length > known) next[l] = { fp: v.fp, list: v.durations.map((d) => d || null) };
+      }
+      return next;
+    });
+  }, [chapterId, tutor.id]);
+
+  const known = useMemo(() => (lengthsByLang[lang]?.fp === fp ? lengthsByLang[lang]!.list : []), [lengthsByLang, lang, fp]);
+  const timing = useMemo(() => pieceLengths(texts, known, lang), [texts, known, lang]);
+  const spotRaw = spots[lang];
+  const spot = spotRaw && spotRaw.fp === fp && spotRaw.part < pieces.length ? spotRaw : undefined;
 
   function pickLang(l: Lang) {
     if (status === "writing") return;
+    saveProgress();
     stop();
     langStore.set(l);
     setError(undefined);
@@ -232,6 +300,131 @@ export function TutorLesson({
   }
 
   const lessonPlaying = speech.key === lessonKey;
+
+  // Where the student is in the whole lesson, in seconds.
+  const position = lessonPlaying
+    ? speech.ended
+      ? timing.total
+      : (timing.starts[speech.index] ?? 0) + Math.min(speech.time, timing.lengths[speech.index] ?? 0)
+    : spot && !spot.finished
+      ? (timing.starts[spot.part] ?? 0) + Math.min(spot.seconds, timing.lengths[spot.part] ?? 0)
+      : 0;
+  const [drag, setDrag] = useState<number | null>(null);
+  const dragTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const shown = drag ?? position;
+  const hasSpot = Boolean(spot && !spot.finished && position > 1);
+
+  /** The spot to save: thinking about a question counts as done with that part. */
+  const snapshot = useRef<() => Spot | null>(() => null);
+  useEffect(() => {
+    snapshot.current = () => {
+      if (!fp || !pieces.length) return null;
+      const at = new Date().toISOString();
+      if (!lessonPlaying) return spot ? { ...spot, at } : null;
+      if (speech.ended) return { fp, part: 0, seconds: 0, finished: true, at };
+      if (speech.thinking) return { fp, part: Math.min(speech.index + 1, pieces.length - 1), seconds: 0, finished: false, at };
+      return { fp, part: speech.index, seconds: speech.time, finished: false, at };
+    };
+  });
+
+  const lengthsByLangRef = useRef(lengthsByLang);
+  useEffect(() => {
+    lengthsByLangRef.current = lengthsByLang;
+  }, [lengthsByLang]);
+
+  const saveProgress = useCallback(
+    (beacon = false) => {
+      const s = snapshot.current();
+      const { lang: l, fp: f } = live.current;
+      if (!s || s.fp !== f) return;
+      setSpots((m) => ({ ...m, [l]: s }));
+      const durations = (lengthsByLangRef.current[l]?.fp === f ? lengthsByLangRef.current[l]!.list : []).map((d) => d ?? 0);
+      writeStore(progressKey(chapterId, tutor.id, l), JSON.stringify({ ...s, durations }));
+      const body = JSON.stringify({ chapterId, tutorId: tutor.id, lang: l, fp: f, part: s.part, seconds: s.seconds, durations, finished: s.finished });
+      if (beacon && typeof navigator !== "undefined" && navigator.sendBeacon) navigator.sendBeacon("/api/tutor/progress", body);
+      else fetch("/api/tutor/progress", { method: "POST", body, keepalive: true }).catch(() => {});
+    },
+    [chapterId, tutor.id],
+  );
+
+  // Save when the lesson pauses, moves to another part, stops for a question or ends; and every 15 seconds while it plays.
+  useEffect(() => {
+    if (lessonPlaying) saveProgress();
+  }, [lessonPlaying, speech.playing, speech.index, speech.thinking, speech.ended, saveProgress]);
+  useEffect(() => {
+    if (!lessonPlaying || !speech.playing) return;
+    const t = setInterval(() => saveProgress(), 15_000);
+    return () => clearInterval(t);
+  }, [lessonPlaying, speech.playing, saveProgress]);
+  // And when the student leaves the page or switches to another app.
+  useEffect(() => {
+    const leave = () => saveProgress(true);
+    const hidden = () => document.visibilityState === "hidden" && leave();
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
+      leave();
+    };
+  }, [saveProgress]);
+
+  /** How to start inside a part: exact seconds when its length is known, otherwise a share of it. */
+  function startAt(part: number, within: number): StartAt | null {
+    if (within < 0.5) return null;
+    return known[part] ? { seconds: within } : { fraction: within / (timing.lengths[part] || 1), guess: within };
+  }
+
+  /** Moves to a time in the whole lesson, keeping it playing or paused. */
+  function goTo(t: number) {
+    const { part, within } = locate(Math.max(0, Math.min(t, timing.total - 0.5)), timing.starts, timing.lengths);
+    if (lessonPlaying) seek(part, startAt(part, within) ?? { seconds: 0 });
+    else {
+      const s = { fp, part, seconds: within, finished: false, at: new Date().toISOString() };
+      setSpots((m) => ({ ...m, [lang]: s }));
+      writeStore(progressKey(chapterId, tutor.id, lang), JSON.stringify({ ...s, durations: known.map((d) => d ?? 0) }));
+    }
+  }
+
+  /** Plays from a time in the whole lesson (tapping a sentence). */
+  function playFrom(t: number) {
+    const { part, within } = locate(t, timing.starts, timing.lengths);
+    toggle(lessonKey, lessonUrls, part, thinkStops, startAt(part, within) ?? { seconds: 0 });
+  }
+
+  function mainButton() {
+    if (lessonPlaying && speech.thinking) return toggle(lessonKey, lessonUrls, speech.index + 1, thinkStops);
+    if (lessonPlaying && !speech.ended) return toggle(lessonKey, lessonUrls, speech.index, thinkStops);
+    if (lessonPlaying || !hasSpot || !spot) return toggle(lessonKey, lessonUrls, 0, thinkStops);
+    toggle(lessonKey, lessonUrls, spot.part, thinkStops, startAt(spot.part, spot.seconds));
+  }
+
+  const mainLabel =
+    lessonPlaying && speech.thinking
+      ? "Continue"
+      : lessonPlaying && speech.ended
+        ? "Listen again"
+        : lessonPlaying && speech.playing
+          ? "Pause"
+          : lessonPlaying
+            ? "Resume"
+            : hasSpot
+              ? `Continue from ${clock(position)}`
+              : spot?.finished
+                ? "Listen again"
+                : `Listen to ${name}`;
+
+  // The sentence being spoken now.
+  const nowPart = lessonPlaying ? speech.index : (spot?.part ?? 0);
+  const nowShare = (lessonPlaying ? speech.time : (spot?.seconds ?? 0)) / (timing.lengths[nowPart] || 1);
+  const activeSentence =
+    lessonPlaying || hasSpot
+      ? (sentences[nowPart]?.flat().find((x) => nowShare >= x.start && nowShare < x.end) ?? sentences[nowPart]?.flat().at(-1))
+      : undefined;
+  const activeId = activeSentence ? `${activeSentence.part}:${activeSentence.paragraph}:${activeSentence.start}` : "";
+
+  // The whole written lesson is drawn once, not on every tick of the timer.
+  const lessonView = useMemo(() => (lesson ? <Markdown lang={lang}>{lesson}</Markdown> : null), [lesson, lang]);
 
   return (
     <section className="mt-8 rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -315,44 +508,34 @@ export function TutorLesson({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      speech.thinking && lessonPlaying
-                        ? toggle(lessonKey, lessonUrls, speech.index + 1, thinkStops)
-                        : toggle(lessonKey, lessonUrls, lessonPlaying ? speech.index : 0, thinkStops)
-                    }
+                    onClick={mainButton}
                     className="rounded-full bg-accent px-5 py-2 font-semibold text-white hover:bg-accent-dark"
                   >
-                    {lessonPlaying && speech.thinking
-                      ? "Continue"
-                      : lessonPlaying && speech.playing
-                        ? "Pause"
-                        : lessonPlaying
-                          ? "Resume"
-                          : `Listen to ${name}`}
+                    {mainLabel}
                   </button>
                   <button
                     type="button"
-                    aria-label="Previous part"
-                    disabled={!lessonPlaying || speech.index === 0}
-                    onClick={() => toggle(lessonKey, lessonUrls, speech.index - 1, thinkStops)}
-                    className="rounded-full border border-slate-300 px-3 py-2 disabled:opacity-40"
+                    aria-label="Go back 10 seconds"
+                    disabled={shown < 1}
+                    onClick={() => goTo(shown - 10)}
+                    className="rounded-full border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40 sm:py-2"
                   >
-                    Back
+                    Back 10s
                   </button>
                   <button
                     type="button"
-                    aria-label="Next part"
-                    disabled={!lessonPlaying || speech.index + 1 >= pieces.length}
-                    onClick={() => toggle(lessonKey, lessonUrls, speech.index + 1, thinkStops)}
-                    className="rounded-full border border-slate-300 px-3 py-2 disabled:opacity-40"
+                    aria-label="Go forward 10 seconds"
+                    disabled={shown >= timing.total - 1}
+                    onClick={() => goTo(shown + 10)}
+                    className="rounded-full border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40 sm:py-2"
                   >
-                    Next
+                    Forward 10s
                   </button>
                   <select
                     aria-label="Speed"
                     value={rate}
                     onChange={(e) => setRate(Number(e.target.value))}
-                    className="rounded-full border border-slate-300 px-2 py-2 text-sm"
+                    className="rounded-full border border-slate-300 px-2 py-1.5 text-sm sm:py-2"
                   >
                     {RATES.map((r) => (
                       <option key={r} value={r}>
@@ -360,11 +543,52 @@ export function TutorLesson({
                       </option>
                     ))}
                   </select>
-                  <span className="ml-auto text-sm text-slate-500">
-                    {lessonPlaying ? `Part ${speech.index + 1} of ${pieces.length}` : `${pieces.length} parts`}
-                    {lessonPlaying && speech.loading && " · getting ready…"}
+                  {lessonPlaying && speech.loading && (
+                    <span role="status" className="ml-auto flex items-center gap-2 text-sm text-slate-500">
+                      <Spinner className="size-4" />
+                      Getting ready…
+                    </span>
+                  )}
+                </div>
+                <div className="mt-3 flex items-center gap-3">
+                  <span className="shrink-0 text-sm tabular-nums text-slate-700">{clock(shown)}</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(1, Math.floor(timing.total))}
+                    step={1}
+                    value={Math.min(Math.floor(shown), Math.floor(timing.total))}
+                    aria-label="Lesson time"
+                    aria-valuetext={`${clock(shown)} of ${clock(timing.total)}`}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setDrag(v);
+                      clearTimeout(dragTimer.current);
+                      // Jump once the student stops moving the slider, not at every step on the way.
+                      dragTimer.current = setTimeout(() => {
+                        goTo(v);
+                        setTimeout(() => setDrag(null), 400);
+                      }, 300);
+                    }}
+                    className="lesson-seek min-w-0 flex-1"
+                  />
+                  <span
+                    className="shrink-0 text-sm tabular-nums text-slate-500"
+                    title={timing.exact ? "Length of the lesson" : "Close estimate until every part has been played once"}
+                  >
+                    {timing.exact ? "" : "about "}
+                    {clock(timing.total)}
                   </span>
                 </div>
+                {!lessonPlaying && hasSpot && (
+                  <button
+                    type="button"
+                    onClick={() => toggle(lessonKey, lessonUrls, 0, thinkStops)}
+                    className="text-sm font-semibold text-brand underline"
+                  >
+                    Start from the beginning instead
+                  </button>
+                )}
                 {lessonPlaying && speech.thinking ? (
                   <div lang={lang} className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
                     <p className="font-semibold">
@@ -378,20 +602,15 @@ export function TutorLesson({
                     </p>
                     <p className="mt-1">{pieceText(pieces[speech.index]).split(/(?=Think:|ఆలోచించండి:|सोचिए:)/).pop()}</p>
                   </div>
-                ) : (
-                  lessonPlaying && (
-                    <p lang={lang} className="mt-2 line-clamp-3 rounded-xl bg-brand-light/60 p-3 text-sm text-brand-dark">
-                      {pieceText(pieces[speech.index])}
-                    </p>
-                  )
-                )}
+                ) : null}
+                {!(lessonPlaying && speech.thinking) && <FollowAlong sentences={sentences} activeId={activeId} lang={lang} onPick={(x) => playFrom((timing.starts[x.part] ?? 0) + x.start * (timing.lengths[x.part] ?? 0))} />}
                 {speech.error && speech.key === lessonKey && <p className="mt-2 text-sm text-red-700">{speech.error}</p>}
               </div>
             )}
             {status === "writing" && (
               <p className="mb-3 animate-pulse text-sm font-medium text-brand">✍️ {name} is preparing your lesson…</p>
             )}
-            <Markdown lang={lang}>{lesson}</Markdown>
+            {lessonView}
           </>
         )}
 
@@ -462,3 +681,72 @@ export function TutorLesson({
     </section>
   );
 }
+
+const progressKey = (chapter: string, tutor: string, lang: Lang) => `cv-progress:${chapter}:${tutor}:${lang}`;
+
+/**
+ * The lesson's words, scrolling along with the voice. The sentence being said is highlighted;
+ * tapping a sentence plays the lesson from there.
+ */
+const FollowAlong = memo(function FollowAlong({
+  sentences,
+  activeId,
+  lang,
+  onPick,
+}: {
+  sentences: Sentence[][][];
+  activeId: string;
+  lang: Lang;
+  onPick: (s: Sentence) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const touched = useRef(0);
+  const pick = useRef(onPick);
+  useEffect(() => {
+    pick.current = onPick;
+  }, [onPick]);
+
+
+  const user = () => (touched.current = Date.now());
+  const body = useMemo(
+    () =>
+      sentences.map((paras, i) =>
+        paras.map((list, j) => (
+          <p key={`${i}:${j}`} className="mb-2 last:mb-0">
+            {list.map((x) => (
+              <span key={x.start} data-id={`${x.part}:${x.paragraph}:${x.start}`} onClick={() => pick.current(x)} className="follow-sentence">
+                {x.text}{" "}
+              </span>
+            ))}
+          </p>
+        )),
+      ),
+    [sentences],
+  );
+
+  // Marks the spoken sentence without drawing the whole text again, and scrolls it to the middle of the box,
+  // unless the student scrolled the text themselves in the last few seconds.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.querySelector('[data-on="true"]')?.removeAttribute("data-on");
+    const on = activeId ? el.querySelector<HTMLElement>(`[data-id="${activeId}"]`) : null;
+    if (!on) return;
+    on.setAttribute("data-on", "true");
+    if (Date.now() - touched.current < 5000) return;
+    el.scrollTo({ top: on.offsetTop - el.clientHeight / 2 + on.offsetHeight / 2, behavior: "smooth" });
+  }, [activeId, body]);
+
+  return (
+    <div
+      ref={box}
+      lang={lang}
+      onWheel={user}
+      onTouchMove={user}
+      aria-label="Lesson text. Tap a sentence to listen from there."
+      className="relative mt-3 h-28 overflow-y-auto overscroll-contain rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-600 ring-1 ring-slate-200 sm:h-40 sm:text-base"
+    >
+      {body}
+    </div>
+  );
+});
