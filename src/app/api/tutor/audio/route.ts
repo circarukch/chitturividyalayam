@@ -38,7 +38,8 @@ export async function GET(request: NextRequest) {
   let style: VoiceStyle = STEADY;
   const who = { paidFor: payer(me), userId: me.id };
 
-  switch (q.get("kind")) {
+  const kind = q.get("kind");
+  switch (kind) {
     case "lesson": {
       const chapter = q.get("chapter") ?? "";
       if (!isLang(lang)) break;
@@ -111,7 +112,11 @@ export async function GET(request: NextRequest) {
   if (!text || !voice || !path) return json({ error: "not-found" }, 404);
 
   try {
-    return NextResponse.redirect(await speechUrl(path, text, voice, speakLang, usage, style), { headers: { "Cache-Control": "private, max-age=3000" } });
+    const url = await speechUrl(path, text, voice, speakLang, usage, style);
+    // A lesson part's link stays the same for an hour, so the browser may reuse it. Hellos and samples can change
+    // whenever an admin edits a tutor, so the browser must ask again every time and always gets the current wording.
+    const fixed = kind === "lesson" || kind === "answer";
+    return NextResponse.redirect(url, { headers: { "Cache-Control": fixed ? "private, max-age=3000" : "no-store" } });
   } catch (err) {
     console.error("speech failed", err);
     const forAdmin = voiceProblemForAdmin(err);
