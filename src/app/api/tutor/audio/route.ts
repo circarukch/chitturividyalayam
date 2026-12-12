@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fingerprint, pieceText, speechPieces } from "@/lib/speech";
 import { createClient } from "@/lib/supabase/server";
-import { speechUrl } from "@/lib/tts";
+import { speechUrl, voiceProblemForAdmin } from "@/lib/tts";
+import { reportProblem } from "@/lib/tutor-status";
 import { getTutor, json, learner, savedLesson, setup } from "@/lib/tutor-server";
 import { ALL_VOICES, isLang, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
 
@@ -81,6 +82,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(await speechUrl(path, text, voice, speakLang), { headers: { "Cache-Control": "private, max-age=3000" } });
   } catch (err) {
     console.error("speech failed", err);
+    const forAdmin = voiceProblemForAdmin(err);
+    if (forAdmin) await reportProblem("voice", forAdmin);
     return json({ error: "voice-failed" }, 502);
   }
 }

@@ -3,6 +3,9 @@ export const LANGS: Lang[] = ["en", "te", "hi"];
 export const isLang = (v: unknown): v is Lang => v === "en" || v === "te" || v === "hi";
 /** Each language written in itself, for the language buttons. */
 /** The last lesson language a student picked, so it is ready next time. */
+/** How many questions a student can ask the tutors in a day (admins aren't limited). */
+export const DAILY_QUESTIONS = 40;
+
 export const LANG_COOKIE = "cv-lang";
 
 export const LANG_LABEL: Record<Lang, string> = { en: "English", te: "తెలుగు", hi: "हिन्दी" };

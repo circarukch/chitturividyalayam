@@ -1,0 +1,51 @@
+import { getClient, isAiConfigured, MODEL } from "@/lib/ai/client";
+import { aiProblemForAdmin } from "@/lib/ai/errors";
+import { getProfile } from "@/lib/supabase/server";
+import { isServiceConfigured } from "@/lib/supabase/admin";
+import { isVoiceConfigured, synthesize, voiceProblemForAdmin } from "@/lib/tts";
+import { clearProblem } from "@/lib/tutor-status";
+import { json } from "@/lib/tutor-server";
+
+export const maxDuration = 60;
+
+export type CheckResult = { ok: boolean; message: string };
+
+/** Admins: makes one tiny request to Claude and one to Sarvam, to see if the tutors can work right now. */
+export async function POST() {
+  const me = await getProfile();
+  if (me?.role !== "admin") return json({ error: "admins-only" }, 403);
+
+  const claude = async (): Promise<CheckResult> => {
+    if (!isAiConfigured) return { ok: false, message: "ANTHROPIC_API_KEY is not set in Vercel." };
+    try {
+      await getClient().messages.create({
+        model: MODEL,
+        max_tokens: 1024,
+        output_config: { effort: "low" },
+        messages: [{ role: "user", content: "Reply with just the word OK." }],
+      });
+      await clearProblem("claude");
+      return { ok: true, message: "Working. Lessons and answers can be written." };
+    } catch (err) {
+      console.error("tutor check: Claude failed", err);
+      return { ok: false, message: aiProblemForAdmin(err) };
+    }
+  };
+  const voice = async (): Promise<CheckResult> => {
+    if (!isVoiceConfigured) return { ok: false, message: "SARVAM_API_KEY is not set in Vercel, so the tutors can't speak." };
+    try {
+      await synthesize("Hello.", "kavitha", "en");
+      await clearProblem("voice");
+      return { ok: true, message: "Working. The tutors can speak." };
+    } catch (err) {
+      console.error("tutor check: Sarvam failed", err);
+      return { ok: false, message: voiceProblemForAdmin(err) ?? "Sarvam AI couldn't be reached just now. Try again in a few minutes." };
+    }
+  };
+  const storage: CheckResult = isServiceConfigured
+    ? { ok: true, message: "Set. Lessons and recordings can be saved." }
+    : { ok: false, message: "SUPABASE_SECRET_KEY is not set in Vercel, so lessons can't be saved." };
+
+  const [c, v] = await Promise.all([claude(), voice()]);
+  return json({ claude: c, voice: v, storage });
+}

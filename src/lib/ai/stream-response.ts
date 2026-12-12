@@ -1,7 +1,13 @@
 import "server-only";
 import type { BetaMessageStream } from "@anthropic-ai/sdk/lib/BetaMessageStream";
+import { reportClaudeError } from "@/lib/tutor-status";
+import { aiProblem } from "./errors";
 
-/** Marks a failure at the end of a streamed answer, e.g. "[[error:busy]]". The browser strips it. */
+/**
+ * Marks a failure at the end of a streamed answer, e.g. "[[error:busy]]". The browser strips it and shows a
+ * friendly message: "busy" (try again in a minute), "unavailable" (the school's AI account needs the admin),
+ * "refusal" or "failed".
+ */
 export const errorMark = (code: string) => `\n\n[[error:${code}]]`;
 
 /**
@@ -36,12 +42,12 @@ export function streamToResponse(
           if (message.stop_reason === "refusal" || !text) send(errorMark("refusal"));
           else {
             if (message.stop_reason === "max_tokens") console.warn("tutor text hit max_tokens");
-            await onDone(text);
+            await onDone(text).catch((err) => console.error("saving the tutor's text failed", err));
           }
         })
-        .catch((err) => {
-          console.error("tutor stream failed", err);
-          send(errorMark("failed"));
+        .catch(async (err) => {
+          send(errorMark(aiProblem(err)));
+          await reportClaudeError(err);
         })
         .finally(() => {
           if (open) controller.close();

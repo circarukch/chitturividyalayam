@@ -4,12 +4,10 @@ import { streamToResponse } from "@/lib/ai/stream-response";
 import { chapterMaterials } from "@/lib/material-text";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { chapterInfo, getTutor, json, learner, savedLesson, tutorReady } from "@/lib/tutor-server";
-import { isLang } from "@/lib/tutors";
+import { DAILY_QUESTIONS, isLang } from "@/lib/tutors";
 
 export const maxDuration = 120;
 
-/** How many questions a student can ask in a day (admins aren't limited). */
-const DAILY_QUESTIONS = 40;
 
 export async function POST(request: Request) {
   const me = await learner();

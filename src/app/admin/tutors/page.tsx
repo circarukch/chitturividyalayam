@@ -1,6 +1,9 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
-import { deleteTutor, saveTutor } from "@/app/actions/tutors";
+import { deleteTutor, prepareLessons, saveTutor } from "@/app/actions/tutors";
+import { TutorCheck } from "@/components/TutorCheck";
+import { collectPrepared, type PreparingStatus } from "@/lib/ai/prepare";
+import { readProblem, type Problem } from "@/lib/tutor-status";
 import { dangerBtn, Field, ghostBtn, input, Notice, primaryBtn } from "@/components/admin-ui";
 import { PlayButton } from "@/components/PlayButton";
 import { createClient, requireProfile } from "@/lib/supabase/server";
@@ -8,9 +11,95 @@ import { setup } from "@/lib/tutor-server";
 import { getCurriculum, gradeLabel } from "@/lib/curriculum";
 import { LESSON_TAG } from "@/lib/ai/client";
 import { LessonPreviewPicker, type PickerGrade } from "@/components/LessonPreviewPicker";
-import { TUTOR_COLUMNS, VOICES, voiceLabel, type Lang, type Tutor } from "@/lib/tutors";
+import { DAILY_QUESTIONS, LANG_NAME_EN, LANGS, TUTOR_COLUMNS, VOICES, voiceLabel, type Lang, type Tutor } from "@/lib/tutors";
 
 export const metadata: Metadata = { title: "Tutors" };
+
+// Sending lessons to be prepared ahead reads every chapter's study material first, which can take a while.
+export const maxDuration = 300;
+
+
+function ProblemNote({ title, problem }: { title: string; problem: Problem | null }) {
+  if (!problem) return null;
+  return (
+    <div className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-900">
+      <p className="font-semibold">
+        {title}: a problem at {when(problem.at)}
+      </p>
+      <p className="mt-1">{problem.message}</p>
+      <p className="mt-1 text-red-900/80">After fixing it, press Check the tutors now. This note goes away once the check passes.</p>
+    </div>
+  );
+}
+
+function PrepareAhead({
+  status,
+  totals,
+  chapterCount,
+  canRun,
+}: {
+  status: PreparingStatus | null;
+  totals: Record<Lang, number>;
+  chapterCount: number;
+  canRun: boolean;
+}) {
+  const missing = LANGS.reduce((n, l) => n + Math.max(0, chapterCount - totals[l]), 0);
+  return (
+    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h2 className="font-semibold">Prepare lessons ahead</h2>
+      <p className="mt-1 text-sm text-slate-600">
+        A lesson is written once per chapter and language, then saved for every student. If it isn&apos;t ready, the first student to
+        open that chapter waits a minute or two while it&apos;s written. Preparing lessons ahead writes all the missing ones in one go, at
+        half Anthropic&apos;s normal price, so no student waits.
+      </p>
+      <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+        {LANGS.map((l) => (
+          <li key={l} className="rounded-xl bg-slate-50 p-3">
+            <span className="font-semibold">{LANG_NAME_EN[l]}</span>
+            <span className="block text-slate-600">
+              {totals[l]} of {chapterCount} chapters ready
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!!status?.pending.length && (
+        <div role="status" className="mt-3 rounded-xl bg-brand-light p-3 text-sm text-brand-dark">
+          {status.pending.map((b) => (
+            <p key={b.id}>
+              Being written: {b.done} of {b.count} done (sent {when(b.created_at)}). Open this tab again later and finished lessons are
+              saved.
+            </p>
+          ))}
+        </div>
+      )}
+      {status?.last && !status.pending.length && (
+        <p className="mt-3 text-sm text-slate-600">
+          Last batch finished {when(status.last.finished_at)}: {status.last.saved} lesson{status.last.saved === 1 ? "" : "s"} saved
+          {status.last.failed ? `, ${status.last.failed} couldn't be written (students' first visit will write them)` : ""}.
+        </p>
+      )}
+      {canRun && missing > 0 && (
+        <form action={prepareLessons} className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <span className="text-sm font-medium">Languages:</span>
+          {LANGS.map((l) => (
+            <label key={l} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name={`lang_${l}`} defaultChecked={l !== "hi"} className="size-5" />
+              {LANG_NAME_EN[l]}
+            </label>
+          ))}
+          <SubmitButton className={primaryBtn} pendingText="Sending… (this can take a minute)">
+            Prepare the missing lessons
+          </SubmitButton>
+          <p className="w-full text-xs text-slate-500">
+            Rough cost at half price: about US$0.10 to 0.50 per lesson, more for long study material and for Telugu and Hindi. Each lesson is
+            paid for once. Chapters already being written aren&apos;t sent again.
+          </p>
+        </form>
+      )}
+      {canRun && missing === 0 && <p className="mt-3 text-sm font-medium text-green-800">Every chapter has its lesson in all three languages.</p>}
+    </section>
+  );
+}
 
 function TutorFields({ t, nextPosition }: { t?: Tutor; nextPosition: number }) {
   return (
@@ -108,7 +197,8 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
   const { msg } = await searchParams;
   const supabase = await createClient();
   const since = daysAgo(30);
-  const [{ data }, { data: qs }, { data: flagged }, curriculum, { data: written }] = await Promise.all([
+  const aiOn = setup.ai && setup.storage;
+  const [{ data }, { data: qs }, { data: flagged }, curriculum, { data: written }, claudeProblem, voiceProblem, preparing] = await Promise.all([
     supabase.from("tutors").select(TUTOR_COLUMNS).order("position").order("name").returns<Tutor[]>(),
     supabase
       .from("tutor_questions")
@@ -126,9 +216,26 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
       .returns<Question[]>(),
     getCurriculum(),
     supabase.from("lessons").select("chapter_id, lang").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang }[]>(),
+    readProblem("claude"),
+    readProblem("voice"),
+    aiOn
+      ? collectPrepared().catch((err) => {
+          console.error("checking prepared lessons failed", err);
+          return null;
+        })
+      : null,
   ]);
+  const chapterIds = new Set(curriculum.flatMap((g) => g.subjects.flatMap((s) => s.chapters.map((c) => c.id))));
+  // Lessons saved by a batch that finished just now are counted too.
+  const { data: freshWritten } =
+    preparing?.savedNow
+      ? // A different column list from the first read, so Next.js doesn't hand back its remembered answer.
+        await supabase.from("lessons").select("lang, chapter_id").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang }[]>()
+      : { data: written };
+  const totals = { en: 0, te: 0, hi: 0 } as Record<Lang, number>;
+  for (const l of freshWritten ?? []) if (chapterIds.has(l.chapter_id)) totals[l.lang]++;
   const ready = new Map<string, Lang[]>();
-  for (const l of written ?? []) ready.set(l.chapter_id, [...(ready.get(l.chapter_id) ?? []), l.lang]);
+  for (const l of freshWritten ?? []) ready.set(l.chapter_id, [...(ready.get(l.chapter_id) ?? []), l.lang]);
   const pickerGrades: PickerGrade[] = curriculum
     .map((g) => ({
       id: g.id,
@@ -168,6 +275,20 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
             tutors={(data ?? []).map((t) => ({ id: t.id, name: t.name, avatar: t.avatar, active: t.active }))}
           />
         </section>
+
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="font-semibold">Are the tutors working?</h2>
+          <p className="mb-3 text-sm text-slate-600">
+            Lessons need Anthropic credit and voices need Sarvam AI credit. If either runs out, students see a polite &quot;taking a short
+            break&quot; message, a note appears here, and admins get an email (at most every 6 hours). Each student can ask{" "}
+            {DAILY_QUESTIONS} questions a day.
+          </p>
+          <ProblemNote title="Claude" problem={claudeProblem} />
+          <ProblemNote title="Voices" problem={voiceProblem} />
+          <TutorCheck />
+        </section>
+
+        <PrepareAhead status={preparing} totals={totals} chapterCount={chapterIds.size} canRun={aiOn} />
 
         {!!flagged?.length && (
           <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">

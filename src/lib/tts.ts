@@ -8,9 +8,32 @@ const BUCKET = "tutor-audio";
 
 export const isVoiceConfigured = Boolean(process.env.SARVAM_API_KEY);
 
+/** A refusal from Sarvam, with its HTTP status (0 when Sarvam couldn't be reached). */
+export class VoiceError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** A plain-English line for the admin about a voice failure, or null for a short outage that clears by itself. */
+export function voiceProblemForAdmin(err: unknown): string | null {
+  if (!(err instanceof VoiceError)) return null; // storage hiccups and the like
+  const said = err.message.slice(0, 300);
+  if (err.status === 401 || err.status === 403)
+    return `Sarvam AI did not accept the key or the account has no credit left. Check SARVAM_API_KEY in Vercel and the credits in the Sarvam dashboard. (Sarvam said: ${said})`;
+  if (err.status === 402 || err.status === 429)
+    return `Sarvam AI refused because of the account's credits or limits. Top up or upgrade in the Sarvam dashboard. (Sarvam said: ${said})`;
+  if (err.status === 0 || err.status >= 500) return null;
+  return `Sarvam AI couldn't make the recording. (Sarvam said: ${said})`;
+}
+
 /** Records one piece of speech with Sarvam and returns MP3 bytes. */
-async function synthesize(text: string, voice: string, lang: Lang): Promise<Uint8Array> {
+export async function synthesize(text: string, voice: string, lang: Lang): Promise<Uint8Array> {
   const res = await fetch(SARVAM_URL, {
+    signal: AbortSignal.timeout(45_000),
     method: "POST",
     headers: { "Content-Type": "application/json", "api-subscription-key": process.env.SARVAM_API_KEY ?? "" },
     body: JSON.stringify({
@@ -24,7 +47,7 @@ async function synthesize(text: string, voice: string, lang: Lang): Promise<Uint
       enable_preprocessing: true,
     }),
   });
-  if (!res.ok) throw new Error(`Sarvam ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) throw new VoiceError(res.status, `Sarvam ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
   const data = (await res.json()) as { audios?: string[] };
   const parts = (data.audios ?? []).map((a) => Buffer.from(a, "base64"));
   if (!parts.length) throw new Error("Sarvam returned no audio");
