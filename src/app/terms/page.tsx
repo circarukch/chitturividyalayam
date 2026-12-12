@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import Image from "next/image";
 import Link from "next/link";
 import logo from "../../../public/logo.png";
@@ -21,11 +22,14 @@ export default function TermsPage() {
   return (
     <div className="min-h-dvh">
       <main className="mx-auto max-w-3xl px-4 py-10">
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full reload lands on the right home page */}
-        <a href="/" className="flex items-center gap-3 font-bold text-brand-dark">
-          <Image src={logo} alt="" width={40} height={40} className="size-10" />
-          Chitturi Vidyalayam
-        </a>
+        <div className="flex items-center justify-between gap-3">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full reload lands on the right home page */}
+          <a href="/" className="flex items-center gap-3 font-bold text-brand-dark">
+            <Image src={logo} alt="" width={40} height={40} className="size-10" />
+            Chitturi Vidyalayam
+          </a>
+          <ThemeToggle />
+        </div>
         <h1 className="mt-6 text-2xl font-bold sm:text-3xl">Terms and Conditions</h1>
         <p className="mt-1 text-sm text-slate-500">Last updated {updated}</p>
 

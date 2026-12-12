@@ -1,6 +1,7 @@
 import Image from "next/image";
 import logo from "../../public/logo.png";
 import { LogoutButton } from "./LogoutButton";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function TopBar({ email, label }: { email: string; label?: string }) {
   return (
@@ -15,6 +16,7 @@ export function TopBar({ email, label }: { email: string; label?: string }) {
           </span>
         </a>
         <span className="hidden max-w-56 truncate text-sm text-slate-500 sm:inline">{email}</span>
+        <ThemeToggle />
         <LogoutButton />
       </div>
     </header>
