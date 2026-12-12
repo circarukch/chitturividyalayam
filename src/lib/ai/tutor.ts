@@ -82,16 +82,23 @@ const lessonAsk = (lang: Lang) =>
 
 Aim for about 2,000 to 3,000 words.`;
 
+/** The request that writes a chapter's lesson: used live, and in batches when an admin prepares lessons ahead. */
+export function lessonRequest(ctx: ChapterContext, lang: Lang) {
+  return {
+    model: MODEL,
+    max_tokens: 32000,
+    output_config: { effort: "high" as const },
+    system: [{ type: "text" as const, text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" as const } }],
+    messages: [{ role: "user" as const, content: `${contextText(ctx)}\n\n${lessonAsk(lang)}` }],
+  };
+}
+
 /** Streams the full written lesson for a chapter (shared by every tutor). */
 export function streamLesson(ctx: ChapterContext, lang: Lang) {
   return getClient().beta.messages.stream({
-    model: MODEL,
-    max_tokens: 32000,
-    output_config: { effort: "high" },
+    ...lessonRequest(ctx, lang),
     betas: [...FALLBACK.betas],
     fallbacks: FALLBACK.fallbacks,
-    system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: `${contextText(ctx)}\n\n${lessonAsk(lang)}` }],
   });
 }
 
@@ -100,9 +107,11 @@ export function streamAnswer(ctx: ChapterContext, lang: Lang, tutor: Pick<Tutor,
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     {
       role: "user",
-      content: [{ type: "text", text: `${contextText(ctx)}\n\n${lessonAsk(lang)}`, cache_control: { type: "ephemeral" } }],
+      content: `${contextText(ctx)}\n\n${lessonAsk(lang)}`,
     },
-    { role: "assistant", content: lesson },
+    // The lesson is the longest part. Cached together with everything before it, so the next questions on this
+    // chapter (from any student, within 5 minutes) cost about a tenth for all of it.
+    { role: "assistant", content: [{ type: "text", text: lesson, cache_control: { type: "ephemeral" } }] },
     {
       role: "user",
       content: `I have a question about this chapter. You are my tutor ${tutor.name} (a ${tutor.gender === "female" ? "woman" : "man"}). Answer in ${LANG_NAME[lang]} the way a good teacher answers a doubt in class: in simple words, step by step, with an everyday example, and connected to the lesson above. Keep it under 300 words. If I wrote in another language, still answer in ${LANG_NAME[lang]}.\n\n<question>${question}</question>`,

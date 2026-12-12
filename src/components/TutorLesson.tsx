@@ -24,6 +24,10 @@ function errorText(code: string, tutor: string) {
       return "You've asked a lot of questions today! Please come back tomorrow for more.";
     case "not-configured":
       return `${tutor} isn't ready yet: the school is still setting up the AI tutor. Please check back soon.`;
+    case "busy":
+      return `${tutor} has a lot of students right now. Please wait a minute and try again.`;
+    case "unavailable":
+      return `${tutor} is taking a short break. Your school has been told and will fix it soon. Please try again later.`;
     case "refusal":
       return `${tutor} couldn't answer that. Please ask about this chapter.`;
     default:
@@ -296,7 +300,7 @@ export function TutorLesson({
         {error && (
           <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">
             {errorText(error, name)}{" "}
-            {status === "error" && error !== "not-configured" && (
+            {status === "error" && error !== "not-configured" && error !== "unavailable" && (
               <button type="button" onClick={startLesson} className="font-semibold underline">
                 Try again
               </button>

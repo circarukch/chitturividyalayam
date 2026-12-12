@@ -32,10 +32,10 @@ export default function SafetyPage() {
 
         <Section title="Who can use the site">
           <p>
-            The site is for school students. Each student signs up with a parent&apos;s name and mobile number and a photo of their
-            school ID card. A parent or guardian then gives consent, through a private link the student sends them or by
-            telling the school directly, and can withdraw it at any time from the same link. A member of school staff checks
-            every sign-up, and the student can use the site only after both.
+            The site is for school students. Each student signs up with a parent&apos;s name, email address and mobile number and a
+            photo of their school ID card. We email the parent or guardian a private link to give their consent (or they can tell
+            the school directly), and they can withdraw it at any time from the same link. A member of school staff checks every
+            sign-up, and the student can use the site only after both.
           </p>
         </Section>
 
@@ -59,6 +59,10 @@ export default function SafetyPage() {
             <li>School staff can read the questions students ask and the lessons the tutors write.</li>
             <li>Tutors never ask for personal details, and remind students not to share them.</li>
             <li>Each student can ask a limited number of questions a day.</li>
+            <li>
+              Every lesson is written once for each chapter and saved, so all students get the same lesson, and school staff can
+              listen to it and have it rewritten.
+            </li>
           </ul>
         </Section>
 
@@ -66,7 +70,7 @@ export default function SafetyPage() {
           <p>
             We keep the details given at sign-up, and the questions students ask with the tutor&apos;s answers. Only school staff can
             see them. We do not sell them or use them for advertising. To write answers and voices, a question and the chapter&apos;s
-            study material are sent to Anthropic and Sarvam AI. When a student uses the 🎤 microphone button, their web browser
+            study material are sent to Anthropic and Sarvam AI. When a student uses the Speak button to ask a question out loud, their web browser
             turns speech into text using its own speech service (for example Google in Chrome, or Apple in Safari).
           </p>
         </Section>
@@ -82,7 +86,7 @@ export default function SafetyPage() {
         <Section title="Need help now?">
           <ul className="list-disc space-y-1 pl-5">
             <li><strong>Childline 1098</strong>: free, any time, for children who need help.</li>
-            <li><strong>Tele-MANAS 14416</strong>: free mental health support, any time, in Telugu and English.</li>
+            <li><strong>Tele-MANAS 14416</strong>: free mental health support, any time, in many Indian languages including Telugu, Hindi and English.</li>
             <li><strong>112</strong>: emergency.</li>
           </ul>
           <p>Parents and students with questions or worries about the site can talk to the school office.</p>

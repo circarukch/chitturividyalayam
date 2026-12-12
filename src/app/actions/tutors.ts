@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { canLearn } from "@/lib/access";
 import { createClient, getProfile } from "@/lib/supabase/server";
-import { ALL_VOICES, isLang, LANG_COOKIE } from "@/lib/tutors";
+import { ALL_VOICES, isLang, LANG_COOKIE, LANGS, type Lang } from "@/lib/tutors";
+import { isAiConfigured, LESSON_TAG } from "@/lib/ai/client";
+import { collectPrepared, lessonId, startPreparing } from "@/lib/ai/prepare";
+import { getCurriculum } from "@/lib/curriculum";
+import { isServiceConfigured } from "@/lib/supabase/admin";
 
 const text = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max);
 
@@ -96,4 +100,36 @@ export async function startLesson(fd: FormData) {
   if (error) console.error("startLesson choose_tutor failed", error);
   jar.set(LANG_COOKIE, lang, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   redirect(`${path}?tutor=${tutorId}&lang=${lang}`);
+}
+
+/**
+ * Admins send every missing lesson, in the languages ticked, to be written ahead of time at half price.
+ * Lessons are saved when the Tutors tab is opened after they're ready (usually within an hour).
+ */
+export async function prepareLessons(fd: FormData) {
+  const me = await getProfile();
+  if (me?.role !== "admin") redirect("/");
+  const langs = LANGS.filter((l) => fd.get(`lang_${l}`) === "on");
+  if (!langs.length) done(PAGE, "Tick at least one language.");
+  if (!isAiConfigured || !isServiceConfigured) done(PAGE, "The tutors aren't set up yet (see the setup list on this page).");
+
+  const supabase = await createClient();
+  const [curriculum, { data: written }, status] = await Promise.all([
+    getCurriculum(),
+    supabase.from("lessons").select("chapter_id, lang").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang }[]>(),
+    collectPrepared(),
+  ]);
+  const have = new Set((written ?? []).map((l) => lessonId(l.chapter_id, l.lang)));
+  const items = curriculum
+    .flatMap((g) => g.subjects.flatMap((s) => s.chapters))
+    .flatMap((c) => langs.map((lang) => ({ chapterId: c.id, lang })))
+    .filter(({ chapterId, lang }) => !have.has(lessonId(chapterId, lang)) && !status.queued.has(lessonId(chapterId, lang)));
+  if (!items.length) done(PAGE, "Every lesson in those languages is already written or on its way.");
+
+  const result = await startPreparing(items, me.email);
+  if ("problem" in result) done(PAGE, `Couldn't start preparing the lessons. ${result.problem}`);
+  done(
+    PAGE,
+    `Sent ${result.sent} lesson${result.sent === 1 ? "" : "s"} to be written. They're usually ready within an hour (at most 24 hours). Open this tab again later to save them.`,
+  );
 }
