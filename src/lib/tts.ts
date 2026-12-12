@@ -1,6 +1,7 @@
 import "server-only";
 import { LANG_CODE, type Lang } from "@/lib/tutors";
 import { createServiceClient } from "@/lib/supabase/admin";
+import { logVoice, type UsageContext } from "@/lib/usage/log";
 
 const SARVAM_URL = "https://api.sarvam.ai/text-to-speech";
 export const TTS_MODEL = "bulbul:v3";
@@ -56,14 +57,15 @@ export async function synthesize(text: string, voice: string, lang: Lang): Promi
 
 /**
  * A short-lived link to the recording of `text` in `voice`. Each recording is made once and kept
- * in private storage at `path`, so replaying a lesson costs nothing.
+ * in private storage at `path`, so replaying a lesson costs nothing. New recordings are logged with `usage`.
  */
-export async function speechUrl(path: string, text: string, voice: string, lang: Lang): Promise<string> {
+export async function speechUrl(path: string, text: string, voice: string, lang: Lang, usage?: UsageContext): Promise<string> {
   const storage = createServiceClient().storage.from(BUCKET);
   const existing = await storage.createSignedUrl(path, 60 * 60);
   if (existing.data?.signedUrl) return existing.data.signedUrl;
 
   const audio = await synthesize(text, voice, lang);
+  if (usage) await logVoice(text.length, voice, usage);
   const up = await storage.upload(path, audio, { contentType: "audio/mpeg", upsert: true });
   if (up.error) throw up.error;
   const signed = await storage.createSignedUrl(path, 60 * 60);

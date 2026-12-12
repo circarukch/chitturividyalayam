@@ -5,6 +5,7 @@ import { speechUrl, voiceProblemForAdmin } from "@/lib/tts";
 import { reportProblem } from "@/lib/tutor-status";
 import { getTutor, json, learner, savedLesson, setup } from "@/lib/tutor-server";
 import { ALL_VOICES, isLang, lessonGreeting, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
+import { payer, type UsageContext } from "@/lib/usage/log";
 
 export const maxDuration = 60;
 
@@ -31,6 +32,8 @@ export async function GET(request: NextRequest) {
   let voice: string | undefined;
   let path: string | undefined;
   let speakLang: Lang = isLang(lang) ? lang : "en";
+  let usage: UsageContext | undefined;
+  const who = { paidFor: payer(me), userId: me.id };
 
   switch (q.get("kind")) {
     case "lesson": {
@@ -41,6 +44,7 @@ export async function GET(request: NextRequest) {
       text = pieceText(speechPieces(body)[part] ?? "");
       voice = tutor.voice;
       path = `lessons/${chapter}/${lang}/${fingerprint(body)}/${voice}/${part}.mp3`;
+      usage = { ...who, activity: "voice_lesson", chapterId: chapter, lang, tutorId: tutor.id };
       break;
     }
     case "answer": {
@@ -49,15 +53,16 @@ export async function GET(request: NextRequest) {
       const supabase = await createClient();
       const { data } = await supabase
         .from("tutor_questions")
-        .select("answer, lang, tutor_id")
+        .select("answer, lang, tutor_id, chapter_id")
         .eq("id", id)
-        .maybeSingle<{ answer: string; lang: Lang; tutor_id: string | null }>();
+        .maybeSingle<{ answer: string; lang: Lang; tutor_id: string | null; chapter_id: string }>();
       const tutor = data?.tutor_id ? await getTutor(data.tutor_id) : null;
       if (!data?.answer || !tutor) break;
       text = pieceText(speechPieces(data.answer)[part] ?? "");
       voice = tutor.voice;
       speakLang = data.lang;
       path = `answers/${id}/${fingerprint(data.answer)}/${voice}/${part}.mp3`;
+      usage = { ...who, activity: "voice_answer", chapterId: data.chapter_id, lang: data.lang, tutorId: tutor.id };
       break;
     }
     case "intro": {
@@ -66,6 +71,7 @@ export async function GET(request: NextRequest) {
       text = tutorIntro(tutor, speakLang);
       voice = tutor.voice;
       path = `intros/${voice}/${speakLang}/${fingerprint(text)}.mp3`;
+      usage = { ...who, activity: "voice_intro", lang: speakLang, tutorId: tutor.id };
       break;
     }
     case "greeting": {
@@ -75,6 +81,7 @@ export async function GET(request: NextRequest) {
       text = lessonGreeting(tutor, speakLang, me.name, q.get("back") === "1");
       voice = tutor.voice;
       path = `greetings/${voice}/${speakLang}/${fingerprint(text)}.mp3`;
+      usage = { ...who, activity: "voice_greeting", lang: speakLang, tutorId: tutor.id };
       break;
     }
     case "voice": {
@@ -83,13 +90,14 @@ export async function GET(request: NextRequest) {
       text = VOICE_SAMPLE[speakLang];
       voice = v;
       path = `voices/${voice}/${speakLang}-${fingerprint(text)}.mp3`;
+      usage = { ...who, activity: "voice_sample", lang: speakLang };
       break;
     }
   }
   if (!text || !voice || !path) return json({ error: "not-found" }, 404);
 
   try {
-    return NextResponse.redirect(await speechUrl(path, text, voice, speakLang), { headers: { "Cache-Control": "private, max-age=3000" } });
+    return NextResponse.redirect(await speechUrl(path, text, voice, speakLang, usage), { headers: { "Cache-Control": "private, max-age=3000" } });
   } catch (err) {
     console.error("speech failed", err);
     const forAdmin = voiceProblemForAdmin(err);

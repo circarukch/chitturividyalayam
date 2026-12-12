@@ -5,6 +5,7 @@ import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { isVoiceConfigured, synthesize, voiceProblemForAdmin } from "@/lib/tts";
 import { clearProblem } from "@/lib/tutor-status";
 import { json } from "@/lib/tutor-server";
+import { logClaude, logVoice } from "@/lib/usage/log";
 
 export const maxDuration = 60;
 
@@ -18,12 +19,13 @@ export async function POST() {
   const claude = async (): Promise<CheckResult> => {
     if (!isAiConfigured) return { ok: false, message: "ANTHROPIC_API_KEY is not set in Vercel." };
     try {
-      await getClient().messages.create({
+      const reply = await getClient().messages.create({
         model: MODEL,
         max_tokens: 1024,
         output_config: { effort: "low" },
         messages: [{ role: "user", content: "Reply with just the word OK." }],
       });
+      await logClaude(reply, { activity: "tutor_check", paidFor: "admin", userId: me.id });
       await clearProblem("claude");
       return { ok: true, message: "Working. Lessons and answers can be written." };
     } catch (err) {
@@ -35,6 +37,7 @@ export async function POST() {
     if (!isVoiceConfigured) return { ok: false, message: "SARVAM_API_KEY is not set in Vercel, so the tutors can't speak." };
     try {
       await synthesize("Hello.", "kavitha", "en");
+      await logVoice("Hello.".length, "kavitha", { activity: "tutor_check", paidFor: "admin", userId: me.id });
       await clearProblem("voice");
       return { ok: true, message: "Working. The tutors can speak." };
     } catch (err) {
