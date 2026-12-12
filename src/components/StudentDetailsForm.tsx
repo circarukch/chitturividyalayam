@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { saveMyDetails, startIdUpload } from "@/app/actions/details";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/config";
-import { checkDetails, ID_ACCEPT, ID_MAX_BYTES, TEXT_FIELDS, type DetailsInput } from "@/lib/student-details";
+import { checkDetails, ID_ACCEPT, ID_MAX_BYTES, signUpEmailRule, TEXT_FIELDS, type DetailsInput } from "@/lib/student-details";
 
 const field =
   "w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-brand focus:outline-none disabled:bg-slate-100";
@@ -15,7 +15,10 @@ export function StudentDetailsForm({
   initial,
   idName,
   editing,
+  signUpEmail,
 }: {
+  /** The email the account was created with. It must be the student's or the parent's email. */
+  signUpEmail: string;
   initial?: Partial<DetailsInput>;
   /** File name of the ID card already uploaded, if any. */
   idName?: string | null;
@@ -27,6 +30,8 @@ export function StudentDetailsForm({
   async function submit(fd: FormData) {
     const checked = checkDetails(fd);
     if ("error" in checked) return setStatus(checked);
+    const emailProblem = signUpEmailRule(signUpEmail, checked.values.student_email || null, checked.values.parent_email);
+    if (emailProblem) return setStatus({ error: emailProblem });
     const file = fd.get("school_id");
     const picked = file instanceof File && file.size > 0 ? file : null;
     if (!picked && !idName) return setStatus({ error: "Please add a photo or PDF of the school ID card." });
@@ -58,9 +63,14 @@ export function StudentDetailsForm({
       {TEXT_FIELDS.map((f) => (
         <label key={f.name} className="block">
           <span className="mb-1 block text-sm font-medium">{f.label}</span>
+          {f.name === "student_email" && (
+            <span className="mb-1 block text-sm text-slate-600">
+              The student or the parent can log in with either email. The login code goes only to the email typed.
+            </span>
+          )}
           <input
             name={f.name}
-            required
+            required={f.name !== "student_email"}
             maxLength={f.max}
             autoComplete={f.autoComplete}
             defaultValue={initial?.[f.name] ?? ""}
@@ -68,7 +78,9 @@ export function StudentDetailsForm({
             {...(f.name === "parent_mobile"
               ? { type: "tel", inputMode: "tel" as const, placeholder: "10-digit mobile number" }
               : f.name === "parent_email"
-                ? { type: "email", inputMode: "email" as const, placeholder: "We email the consent link here" }
+                ? { type: "email", inputMode: "email" as const, placeholder: "Required: we email the consent link here" }
+                : f.name === "student_email"
+                ? { type: "email", inputMode: "email" as const, placeholder: "Leave empty if the student has no email" }
                 : { type: "text" })}
             className={field}
           />

@@ -1,9 +1,10 @@
 import Image from "next/image";
+import Link from "next/link";
 import logo from "../../public/logo.png";
 import { LogoutButton } from "./LogoutButton";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function TopBar({ email, label, home = "/" }: { email: string; label?: string; home?: string }) {
+export function TopBar({ email, label, home = "/", profile }: { email: string; label?: string; home?: string; profile?: boolean }) {
   return (
     <header className="border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
@@ -15,6 +16,11 @@ export function TopBar({ email, label, home = "/" }: { email: string; label?: st
           </span>
         </a>
         <span className="hidden max-w-56 truncate text-sm text-slate-500 sm:inline">{email}</span>
+        {profile && (
+          <Link href="/profile" className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
+            My profile
+          </Link>
+        )}
         <ThemeToggle />
         <LogoutButton />
       </div>

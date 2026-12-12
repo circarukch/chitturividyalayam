@@ -1,20 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getCurriculum, gradeLabel } from "@/lib/curriculum";
+import { getCurriculum } from "@/lib/curriculum";
 import { createClient, requireProfile } from "@/lib/supabase/server";
-import { myTutor } from "@/lib/tutor-server";
 import { ConsentEmailForm } from "@/components/ConsentEmailForm";
 import { hasConsent, latestConsents } from "@/lib/consent";
 
-export const metadata: Metadata = { title: "Home" };
+export const metadata: Metadata = { title: "Choose a grade" };
 
 export default async function StudentHome() {
   const profile = await requireProfile((p) => p.role === "student" && p.status === "approved");
   const supabase = await createClient();
   // Asked for all at once, so the page doesn't wait on each in turn.
-  const [curriculum, { tutor, chosen }, consents, { data: me }] = await Promise.all([
+  const [curriculum, consents, { data: me }] = await Promise.all([
     getCurriculum(),
-    myTutor(profile),
     latestConsents([profile.id]),
     supabase
       .from("profiles")
@@ -40,50 +38,29 @@ export default async function StudentHome() {
             <ConsentEmailForm email={consentAsk.parent_email} sentAt={consentAsk.consent_email_sent_at} />
           </section>
         )}
-        {tutor && (
-          <Link
-            href="/tutors?back=/home"
-            className="mb-8 flex items-center gap-4 rounded-3xl bg-gradient-to-r from-brand to-logo-sky p-5 text-white shadow-sm hover:shadow-md"
-          >
-            <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-white/95 text-3xl">{tutor.avatar}</span>
-            <span className="mr-auto">
-              <span className="block text-sm text-white/80">{chosen ? "Your AI tutor" : "Pick your AI tutor"}</span>
-              <span className="block text-lg font-bold">
-                {chosen ? tutor.name : "Choose who explains your lessons"}
-              </span>
-              <span className="block text-sm text-white/90">
-                {chosen ? "Open any chapter and your tutor will explain it, in English, Telugu or Hindi." : "Hear each tutor's voice and pick the one you like."}
-              </span>
-            </span>
-            <span className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-dark">
-              {chosen ? "Change" : "Choose"}
-            </span>
-          </Link>
-        )}
-        <h1 className="text-2xl font-bold sm:text-3xl">Choose a subject</h1>
-        <p lang="te" className="mt-1 text-slate-600">సబ్జెక్టును ఎంచుకోండి</p>
-        {!grades.length && <p className="mt-6 text-slate-600">Subjects will appear here soon.</p>}
-        {grades.map((g) => (
-          <section key={g.id} className="mt-6">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">🎓 {gradeLabel(g)}</h2>
-            <ul className="mt-3 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
-              {g.subjects.map((s) => (
-                <li key={s.id}>
-                  <Link
-                    href={`/learn/${s.id}`}
-                    className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-brand hover:shadow-md"
-                  >
-                    <span aria-hidden className="text-3xl">{s.icon}</span>
-                    <span className="mt-3 text-lg font-semibold">{s.name_en}</span>
-                    <span lang="te" className="text-slate-600">{s.name_te}</span>
-                    <span className="mt-1 text-sm text-slate-500">{s.book}</span>
-                    <span className="mt-auto pt-3 text-sm text-brand">{s.chapters.length} chapters</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        <h1 className="text-2xl font-bold sm:text-3xl">Which grade do you want to study?</h1>
+        <p lang="te" className="mt-1 text-slate-600">మీరు ఏ తరగతి చదవాలనుకుంటున్నారు?</p>
+        {!grades.length && <p className="mt-6 text-slate-600">Grades will appear here soon.</p>}
+        <ul className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
+          {grades.map((g) => {
+            const chapters = g.subjects.reduce((n, s) => n + s.chapters.length, 0);
+            return (
+              <li key={g.id}>
+                <Link
+                  href={`/grade/${g.id}`}
+                  className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-brand hover:shadow-md"
+                >
+                  <span className="text-2xl font-bold text-brand-dark">{g.name}</span>
+                  {g.board && <span className="mt-1 text-sm font-semibold uppercase tracking-wide text-slate-500">{g.board}</span>}
+                  <span className="mt-4 text-sm text-slate-600">
+                    {g.subjects.length} subject{g.subjects.length === 1 ? "" : "s"} · {chapters} chapter{chapters === 1 ? "" : "s"}
+                  </span>
+                  <span className="mt-auto pt-4 text-sm font-semibold text-brand">Open {g.name}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </main>
     </>
   );

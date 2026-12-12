@@ -89,3 +89,12 @@ export const getChapter = cache(async (id: string): Promise<{ subject: Subject; 
 
 /** "Grade 8 · CBSE · NCERT" */
 export const gradeLabel = (g: Grade) => (g.board ? `${g.name} · ${g.board}` : g.name);
+
+/** One grade with its subjects and their chapters, or null. */
+export async function getGrade(id: string): Promise<GradeWithSubjects | null> {
+  if (!isUuid(id)) return null;
+  return (await getCurriculumOnce()).find((g) => g.id === id) ?? null;
+}
+
+/** The whole curriculum, asked for once per request (the page title reuses it). */
+const getCurriculumOnce = cache(getCurriculum);

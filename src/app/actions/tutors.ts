@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { canLearn } from "@/lib/access";
 import { createClient, getProfile } from "@/lib/supabase/server";
-import { ALL_VOICES, isLang } from "@/lib/tutors";
+import { ALL_VOICES, isLang, LANG_COOKIE } from "@/lib/tutors";
 
 const text = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max);
 
@@ -77,4 +78,20 @@ export async function rewriteLesson(fd: FormData) {
   const { error } = await supabase.from("lessons").delete().eq("chapter_id", chapterId).eq("lang", lang);
   if (error) console.error("rewriteLesson failed", error);
   done(back, error ? "Couldn't clear the lesson." : "The tutor will write this lesson again the next time it's opened.");
+}
+
+/** On a chapter page: the student picks a tutor and a language, then the lesson opens with them. Both are remembered. */
+export async function startLesson(fd: FormData) {
+  const me = await getProfile();
+  if (!me || !canLearn(me)) redirect("/");
+  const tutorId = text(fd, "tutor_id", 36);
+  const lang = text(fd, "lang", 2);
+  const path = text(fd, "chapter_path", 120);
+  if (!/^\/learn\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/i.test(path)) redirect("/home");
+  if (!/^[0-9a-f-]{36}$/i.test(tutorId) || !isLang(lang)) redirect(`${path}?msg=${encodeURIComponent("Please choose a tutor and a language.")}`);
+  const supabase = await createClient();
+  const [{ error }, jar] = await Promise.all([supabase.rpc("choose_tutor", { p_tutor: tutorId }), cookies()]);
+  if (error) console.error("startLesson choose_tutor failed", error);
+  jar.set(LANG_COOKIE, lang, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  redirect(`${path}?tutor=${tutorId}&lang=${lang}`);
 }

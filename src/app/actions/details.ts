@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient, getProfile } from "@/lib/supabase/server";
-import { checkDetails, ID_MAX_BYTES, ID_TYPES } from "@/lib/student-details";
+import { checkDetails, ID_MAX_BYTES, ID_TYPES, signUpEmailRule } from "@/lib/student-details";
+import { studentEmailTaken } from "@/lib/login-email";
 import { emailConsentLink, hasConsent, latestConsents } from "@/lib/consent";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 
@@ -35,8 +36,12 @@ export async function saveMyDetails(input: Record<string, string>): Promise<{ er
   const checked = checkDetails(input);
   if ("error" in checked) return checked;
   const v = checked.values;
-  if (v.parent_email === me.email.toLowerCase())
-    return { error: "Please enter your parent's own email, not the one you log in with." };
+  const studentEmail = v.student_email || null;
+  const emailProblem = signUpEmailRule(me.email, studentEmail, v.parent_email);
+  if (emailProblem) return { error: emailProblem };
+  if (studentEmail && (await studentEmailTaken(studentEmail, me.id)))
+    return { error: "This student email is already used by another account. Please check it." };
+  if (!isServiceConfigured) return { error: "Saving isn't switched on yet. Please contact the school." };
   const path = input.school_id_path || null;
   if (path && !path.startsWith(`${me.id}/`)) return { error: "Please upload the ID card again." };
 
@@ -58,20 +63,25 @@ export async function saveMyDetails(input: Record<string, string>): Promise<{ er
   // The old ID card isn't needed once a new one replaces it.
   if (oldPath) await supabase.storage.from(BUCKET).remove([oldPath]);
 
-  // The parent's email is kept by the server, then the consent link is emailed to it
-  // the first time, or when the email changes, unless a parent already agreed.
-  if (isServiceConfigured) {
-    const db = createServiceClient();
-    const { data: before } = await db
-      .from("profiles")
-      .select("parent_email, consent_email_sent_at")
-      .eq("id", me.id)
-      .single<{ parent_email: string | null; consent_email_sent_at: string | null }>();
-    const changed = before?.parent_email !== v.parent_email;
-    if (changed) await db.from("profiles").update({ parent_email: v.parent_email }).eq("id", me.id);
-    if ((changed || !before?.consent_email_sent_at) && !hasConsent((await latestConsents([me.id])).get(me.id))) {
-      await emailConsentLink(me.id);
-    }
+  // Both emails are kept by the server (after the checks above), then the consent link is emailed to the parent
+  // the first time, or when the parent's email changes, unless a parent already agreed.
+  const db = createServiceClient();
+  const { data: before } = await db
+    .from("profiles")
+    .select("parent_email, consent_email_sent_at")
+    .eq("id", me.id)
+    .single<{ parent_email: string | null; consent_email_sent_at: string | null }>();
+  const changed = before?.parent_email !== v.parent_email;
+  const { error: emailError } = await db
+    .from("profiles")
+    .update({ parent_email: v.parent_email, student_email: studentEmail })
+    .eq("id", me.id);
+  if (emailError) {
+    console.error("saving emails failed", emailError);
+    return { error: "Your details were saved, but the emails couldn't be. Please check them and save again." };
+  }
+  if ((changed || !before?.consent_email_sent_at) && !hasConsent((await latestConsents([me.id])).get(me.id))) {
+    await emailConsentLink(me.id);
   }
   revalidatePath("/pending");
   revalidatePath("/admin");
@@ -86,11 +96,19 @@ export async function adminEditDetails(_prev: AdminEditState, formData: FormData
   if (me?.role !== "admin") return { error: "Only admins can change details." };
   const checked = checkDetails(formData);
   if ("error" in checked) return checked;
+  const id = String(formData.get("id"));
   const supabase = await createClient();
+  const { data: student } = await supabase.from("profiles").select("email").eq("id", id).maybeSingle<{ email: string }>();
+  if (!student) return { error: "Couldn't find this student." };
+  const values = { ...checked.values, student_email: checked.values.student_email || null };
+  const emailProblem = signUpEmailRule(student.email, values.student_email, values.parent_email);
+  if (emailProblem) return { error: emailProblem };
+  if (values.student_email && (await studentEmailTaken(values.student_email, id)))
+    return { error: "This student email is already used by another account." };
   const { data, error } = await supabase
     .from("profiles")
-    .update({ ...checked.values, details_updated_at: new Date().toISOString() })
-    .eq("id", String(formData.get("id")))
+    .update({ ...values, details_updated_at: new Date().toISOString() })
+    .eq("id", id)
     .eq("role", "student")
     .select("id");
   if (error || !data?.length) {

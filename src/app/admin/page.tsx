@@ -98,7 +98,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                       {s.student_name ?? "Details not given yet"}
                       {search && <StatusBadge status={s.status} />}
                     </span>
-                    <span className="block break-all text-sm text-slate-600">{s.email}</span>
+                    <span className="block break-all text-sm text-slate-600">Signed up with {s.email}</span>
                     <span className="text-sm text-slate-500">
                       Signed up {dateFmt.format(new Date(s.created_at))}
                       {s.details_updated_at && ` · details updated ${dateFmt.format(new Date(s.details_updated_at))}`}
@@ -119,6 +119,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                     <dl className="grid content-start gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                       {[
                         ["Student name", s.student_name],
+                        ["Student email", s.student_email || "None"],
                         ["Parent name", s.parent_name],
                         ["Parent mobile", formatMobile(s.parent_mobile)],
                         ["Parent email", s.parent_email ?? "—"],
@@ -180,6 +181,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                       id={s.id}
                       values={{
                         student_name: s.student_name ?? "",
+                        student_email: s.student_email ?? "",
                         parent_name: s.parent_name ?? "",
                         parent_mobile: s.parent_mobile ?? "",
                         parent_email: s.parent_email ?? "",
@@ -223,7 +225,7 @@ function searchKey(query: string): { text: string; digits: string } | null {
 /** True when the student's or parent's name, either email, the school or the mobile contains the search. */
 function matches(s: Row, key: { text: string; digits: string }) {
   if (key.digits.length >= 3 && (s.parent_mobile ?? "").includes(key.digits)) return true;
-  return [s.student_name, s.parent_name, s.email, s.parent_email, s.school_name].some((v) => squash(v).includes(key.text));
+  return [s.student_name, s.parent_name, s.email, s.student_email, s.parent_email, s.school_name].some((v) => squash(v).includes(key.text));
 }
 
 function ConsentBox({

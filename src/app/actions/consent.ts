@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CONSENT_VERSION, emailConsentLink, hasConsent, latestConsents, RELATIONS, type SendResult } from "@/lib/consent";
-import { normalizeEmail } from "@/lib/student-details";
+import { normalizeEmail, signUpEmailRule } from "@/lib/student-details";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/supabase/server";
 
@@ -124,9 +124,13 @@ export async function sendConsentEmail(_prev: SendResult, fd: FormData): Promise
   if (hasConsent((await latestConsents([me.id])).get(me.id))) return { error: "Your parent has already given consent." };
   const email = normalizeEmail(String(fd.get("parent_email") ?? ""));
   if (!email) return { error: "Please enter your parent's email address." };
-  if (email === me.email.toLowerCase()) return { error: "Please enter your parent's own email, not the one you log in with." };
+  const db = createServiceClient();
+  const { data: mine } = await db.from("profiles").select("student_email").eq("id", me.id).single<{ student_email: string | null }>();
+  if (email === mine?.student_email) return { error: "Please enter your parent's own email, not yours." };
+  const emailProblem = signUpEmailRule(me.email, mine?.student_email ?? null, email);
+  if (emailProblem) return { error: `${emailProblem} Please ask the school to change it.` };
 
-  const { error } = await createServiceClient().from("profiles").update({ parent_email: email }).eq("id", me.id);
+  const { error } = await db.from("profiles").update({ parent_email: email }).eq("id", me.id);
   if (error) {
     console.error("saving parent email failed", error);
     return { error: "Couldn't save the email. Please try again." };

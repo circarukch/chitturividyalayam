@@ -85,6 +85,8 @@ const langStore = {
   },
   set(l: Lang) {
     localStorage.setItem("cv-lang", l);
+    // Also kept for the server, so the next chapter's "Choose the language" starts on it.
+    document.cookie = `cv-lang=${l}; path=/; max-age=31536000; samesite=lax`;
     window.dispatchEvent(new Event(LANG_EVENT));
   },
 };
@@ -222,11 +224,8 @@ export function TutorLesson({
           <p className="text-xl font-bold" lang={lang}>
             {name}
           </p>
-          <Link
-            href={preview ? "/admin/tutors" : `/tutors?back=${encodeURIComponent(backHref)}`}
-            className="text-sm text-white/90 underline"
-          >
-            {preview ? "Pick another lesson or tutor" : "Change tutor"}
+          <Link href={preview ? "/admin/tutors" : backHref} className="text-sm text-white/90 underline">
+            {preview ? "Pick another lesson or tutor" : "Change tutor or language"}
           </Link>
         </div>
         <div role="group" aria-label="Lesson language" className="flex rounded-full bg-white/15 p-1">

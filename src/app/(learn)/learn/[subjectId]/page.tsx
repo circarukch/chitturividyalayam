@@ -25,11 +25,11 @@ export default async function SubjectPage({ params }: PageProps<"/learn/[subject
   return (
     <>
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <Link href={me.role === "admin" ? `/admin/curriculum/${subject.id}` : "/home"} className="text-sm text-brand hover:underline">
-          ← {me.role === "admin" ? "Back to admin" : "All subjects"}
+        <Link href={me.role === "admin" ? `/admin/curriculum/${subject.id}` : `/grade/${subject.grade.id}`} className="text-sm text-brand hover:underline">
+          ← {me.role === "admin" ? "Back to admin" : `${subject.grade.name} subjects`}
         </Link>
         <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
-          <span aria-hidden>{subject.icon}</span> {subject.name_en}
+          {subject.name_en}
         </h1>
         <p className="mt-1 text-sm font-semibold uppercase text-slate-500">{gradeLabel(subject.grade)}</p>
         <p lang="te" className="mt-1 text-slate-600">{subject.name_te} · {subject.book}</p>

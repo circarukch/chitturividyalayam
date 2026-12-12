@@ -2,6 +2,9 @@ export type Lang = "en" | "te" | "hi";
 export const LANGS: Lang[] = ["en", "te", "hi"];
 export const isLang = (v: unknown): v is Lang => v === "en" || v === "te" || v === "hi";
 /** Each language written in itself, for the language buttons. */
+/** The last lesson language a student picked, so it is ready next time. */
+export const LANG_COOKIE = "cv-lang";
+
 export const LANG_LABEL: Record<Lang, string> = { en: "English", te: "తెలుగు", hi: "हिन्दी" };
 /** Each language's name in English, for admin pages. */
 export const LANG_NAME_EN: Record<Lang, string> = { en: "English", te: "Telugu", hi: "Hindi" };
