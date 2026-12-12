@@ -109,6 +109,7 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
             initialLang={startLang}
             preview={isPreview}
             progress={progress}
+            studentName={me.name}
           />
         )}
         {admin && (lessonRows ?? []).length > 0 && (
