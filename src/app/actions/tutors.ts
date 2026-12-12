@@ -60,6 +60,19 @@ export async function deleteTutor(fd: FormData) {
   done(PAGE, error ? "Couldn't delete the tutor." : "Tutor deleted. Students who had picked them get the first tutor instead.");
 }
 
+/** Admins switch every tutor on for students in one go. */
+export async function switchOnAllTutors() {
+  const supabase = await adminClient();
+  const { data, error } = await supabase.from("tutors").update({ active: true }).eq("active", false).select("name");
+  if (error) console.error("switchOnAllTutors failed", error);
+  done(
+    PAGE,
+    error
+      ? "Couldn't switch the tutors on. Please try again."
+      : `Switched on for students: ${(data ?? []).map((t: { name: string }) => t.name).join(", ") || "all tutors were already on"}.`,
+  );
+}
+
 /** A student (or admin) picks their tutor. */
 export async function chooseTutor(fd: FormData) {
   const me = await getProfile();

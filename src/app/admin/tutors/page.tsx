@@ -1,6 +1,6 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
-import { deleteTutor, saveTutor } from "@/app/actions/tutors";
+import { deleteTutor, saveTutor, switchOnAllTutors } from "@/app/actions/tutors";
 import { PrepareLessonsPicker, type PrepareGrade } from "@/components/PrepareLessonsPicker";
 import { chapterNumberLabel } from "@/lib/chapter-label";
 import { TutorCheck } from "@/components/TutorCheck";
@@ -270,6 +270,21 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
           Chapters. Students pick the tutor they like.
         </p>
         <Notice msg={msg} />
+
+        {tutors.length > 0 && !tutors.some((t) => t.active) && (
+          <section role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-900">
+            <h2 className="font-semibold">Students can&apos;t see any tutor</h2>
+            <p className="mt-1 text-sm">
+              Every tutor is switched off for students ({tutors.map((t) => t.name).join(", ")}), so students see &quot;No tutor is switched on
+              yet&quot;. Admins can still listen to lessons here.
+            </p>
+            <form action={switchOnAllTutors} className="mt-3">
+              <SubmitButton className={primaryBtn} pendingText="Switching on…">
+                Switch on all tutors for students
+              </SubmitButton>
+            </form>
+          </section>
+        )}
 
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="font-semibold">🎧 Listen to a lesson</h2>

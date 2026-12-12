@@ -1,7 +1,7 @@
 import { getClient, isAiConfigured, MODEL } from "@/lib/ai/client";
 import { aiProblemForAdmin } from "@/lib/ai/errors";
 import { getProfile } from "@/lib/supabase/server";
-import { isServiceConfigured } from "@/lib/supabase/admin";
+import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { isVoiceConfigured, synthesize, voiceProblemForAdmin } from "@/lib/tts";
 import { clearProblem } from "@/lib/tutor-status";
 import { json } from "@/lib/tutor-server";
@@ -42,10 +42,36 @@ export async function POST() {
       return { ok: false, message: voiceProblemForAdmin(err) ?? "Sarvam AI couldn't be reached just now. Try again in a few minutes." };
     }
   };
-  const storage: CheckResult = isServiceConfigured
-    ? { ok: true, message: "Set. Lessons and recordings can be saved." }
-    : { ok: false, message: "SUPABASE_SECRET_KEY is not set in Vercel, so lessons can't be saved." };
+  /** Reads the tutors with the server's own key: proves the key works, and shows what students can pick. */
+  const database = async (): Promise<{ storage: CheckResult; students: CheckResult }> => {
+    if (!isServiceConfigured) {
+      const off = { ok: false, message: "SUPABASE_SECRET_KEY is not set in Vercel, so lessons can't be saved." };
+      return { storage: off, students: { ok: false, message: "Can't check until SUPABASE_SECRET_KEY is set." } };
+    }
+    const { data, error } = await createServiceClient().from("tutors").select("name, active").order("position").returns<{ name: string; active: boolean }[]>();
+    if (error || !data) {
+      console.error("tutor check: reading tutors with the secret key failed", error);
+      const bad = {
+        ok: false,
+        message: `SUPABASE_SECRET_KEY in Vercel doesn't work, so lessons and recordings can't be saved. Copy the secret key again from Supabase (Project Settings, API Keys) into Vercel and redeploy. (Supabase said: ${error?.message ?? "nothing"})`,
+      };
+      return { storage: bad, students: { ok: false, message: "Can't check until SUPABASE_SECRET_KEY works." } };
+    }
+    const on = data.filter((t) => t.active).map((t) => t.name);
+    const off = data.filter((t) => !t.active).map((t) => t.name);
+    return {
+      storage: { ok: true, message: "Working. Lessons and recordings can be saved." },
+      students: on.length
+        ? { ok: true, message: `Students can choose: ${on.join(", ")}.${off.length ? ` Hidden from students: ${off.join(", ")}.` : ""}` }
+        : {
+            ok: false,
+            message: data.length
+              ? `No tutor is switched on, so students see "No tutor is switched on yet". Hidden: ${off.join(", ")}. Press "Switch on all tutors for students" at the top of this page.`
+              : "There are no tutors. Add one at the bottom of this page.",
+          },
+    };
+  };
 
-  const [c, v] = await Promise.all([claude(), voice()]);
-  return json({ claude: c, voice: v, storage });
+  const [c, v, { storage, students }] = await Promise.all([claude(), voice(), database()]);
+  return json({ claude: c, voice: v, storage, students });
 }
