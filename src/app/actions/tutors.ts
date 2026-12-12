@@ -88,7 +88,9 @@ export async function startLesson(fd: FormData) {
   const lang = text(fd, "lang", 2);
   const path = text(fd, "chapter_path", 120);
   if (!/^\/learn\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/i.test(path)) redirect("/home");
-  if (!/^[0-9a-f-]{36}$/i.test(tutorId) || !isLang(lang)) redirect(`${path}?msg=${encodeURIComponent("Please choose a tutor and a language.")}`);
+  if (!isLang(lang)) redirect(path);
+  // No tutor to pick (none switched on yet): the chapter page explains that.
+  if (!/^[0-9a-f-]{36}$/i.test(tutorId)) redirect(path);
   const supabase = await createClient();
   const [{ error }, jar] = await Promise.all([supabase.rpc("choose_tutor", { p_tutor: tutorId }), cookies()]);
   if (error) console.error("startLesson choose_tutor failed", error);
