@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { fingerprint, pieceText, speechPieces } from "@/lib/speech";
+import { fingerprint, lessonAudioFolder, pieceSpeech, speechPieces, VOICE_VERSION } from "@/lib/speech";
 import { createClient } from "@/lib/supabase/server";
-import { speechUrl, voiceProblemForAdmin } from "@/lib/tts";
+import { STEADY, speechUrl, TTS_MODEL, voiceProblemForAdmin, type VoiceStyle } from "@/lib/tts";
+import { LAB_PASSAGE, LAB_VOICES, type LabSetting } from "@/lib/voice-lab";
 import { reportProblem } from "@/lib/tutor-status";
 import { getTutor, json, learner, savedLesson, setup } from "@/lib/tutor-server";
 import { ALL_VOICES, isLang, lessonGreeting, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
@@ -18,6 +19,7 @@ export const maxDuration = 60;
  *   ?kind=intro&tutor=…&lang=te
  *   ?kind=greeting&tutor=…&lang=te[&back=1]   (hello to the signed-in student by name, before a lesson)
  *   ?kind=voice&voice=kavitha&lang=en   (admins, to try a voice)
+ *   ?kind=lab&setting=steady&voice=kavitha&lang=te   (admins, to compare voice settings)
  */
 export async function GET(request: NextRequest) {
   const me = await learner();
@@ -33,6 +35,8 @@ export async function GET(request: NextRequest) {
   let path: string | undefined;
   let speakLang: Lang = isLang(lang) ? lang : "en";
   let usage: UsageContext | undefined;
+  let style: VoiceStyle = STEADY;
+  let clean = true;
   const who = { paidFor: payer(me), userId: me.id };
 
   switch (q.get("kind")) {
@@ -41,9 +45,9 @@ export async function GET(request: NextRequest) {
       if (!isLang(lang)) break;
       const [tutor, body] = await Promise.all([getTutor(q.get("tutor") ?? ""), savedLesson(chapter, lang)]);
       if (!tutor || !body) break;
-      text = pieceText(speechPieces(body)[part] ?? "");
+      text = pieceSpeech(speechPieces(body)[part] ?? "");
       voice = tutor.voice;
-      path = `lessons/${chapter}/${lang}/${fingerprint(body)}/${voice}/${part}.mp3`;
+      path = `${lessonAudioFolder(chapter, lang, body, voice)}/${part}.mp3`;
       usage = { ...who, activity: "voice_lesson", chapterId: chapter, lang, tutorId: tutor.id };
       break;
     }
@@ -58,10 +62,10 @@ export async function GET(request: NextRequest) {
         .maybeSingle<{ answer: string; lang: Lang; tutor_id: string | null; chapter_id: string }>();
       const tutor = data?.tutor_id ? await getTutor(data.tutor_id) : null;
       if (!data?.answer || !tutor) break;
-      text = pieceText(speechPieces(data.answer)[part] ?? "");
+      text = pieceSpeech(speechPieces(data.answer)[part] ?? "");
       voice = tutor.voice;
       speakLang = data.lang;
-      path = `answers/${id}/${fingerprint(data.answer)}/${voice}/${part}.mp3`;
+      path = `answers/${id}/${fingerprint(data.answer)}/${voice}-${VOICE_VERSION}/${part}.mp3`;
       usage = { ...who, activity: "voice_answer", chapterId: data.chapter_id, lang: data.lang, tutorId: tutor.id };
       break;
     }
@@ -70,7 +74,7 @@ export async function GET(request: NextRequest) {
       if (!tutor) break;
       text = tutorIntro(tutor, speakLang);
       voice = tutor.voice;
-      path = `intros/${voice}/${speakLang}/${fingerprint(text)}.mp3`;
+      path = `intros/${voice}-${VOICE_VERSION}/${speakLang}/${fingerprint(text)}.mp3`;
       usage = { ...who, activity: "voice_intro", lang: speakLang, tutorId: tutor.id };
       break;
     }
@@ -80,7 +84,7 @@ export async function GET(request: NextRequest) {
       // The name comes from the login, never from the link.
       text = lessonGreeting(tutor, speakLang, me.name, q.get("back") === "1");
       voice = tutor.voice;
-      path = `greetings/${voice}/${speakLang}/${fingerprint(text)}.mp3`;
+      path = `greetings/${voice}-${VOICE_VERSION}/${speakLang}/${fingerprint(text)}.mp3`;
       usage = { ...who, activity: "voice_greeting", lang: speakLang, tutorId: tutor.id };
       break;
     }
@@ -89,7 +93,24 @@ export async function GET(request: NextRequest) {
       if (me.role !== "admin" || !ALL_VOICES.includes(v)) break;
       text = VOICE_SAMPLE[speakLang];
       voice = v;
-      path = `voices/${voice}/${speakLang}-${fingerprint(text)}.mp3`;
+      path = `voices/${voice}-${VOICE_VERSION}/${speakLang}-${fingerprint(text)}.mp3`;
+      usage = { ...who, activity: "voice_sample", lang: speakLang };
+      break;
+    }
+    case "lab": {
+      const setting = q.get("setting") as LabSetting;
+      const v = q.get("voice") ?? "";
+      if (me.role !== "admin" || !(setting in LAB_VOICES) || !LAB_VOICES[setting][speakLang].includes(v)) break;
+      text = LAB_PASSAGE[speakLang];
+      voice = v;
+      style =
+        setting === "today"
+          ? { model: TTS_MODEL, pace: 0.95, temperature: 0.6 }
+          : setting === "v4"
+            ? { ...STEADY, model: "bulbul:v4-flash" }
+            : STEADY;
+      clean = setting !== "today";
+      path = `lab/${setting}-${VOICE_VERSION}/${voice}/${speakLang}-${fingerprint(text)}.mp3`;
       usage = { ...who, activity: "voice_sample", lang: speakLang };
       break;
     }
@@ -97,7 +118,7 @@ export async function GET(request: NextRequest) {
   if (!text || !voice || !path) return json({ error: "not-found" }, 404);
 
   try {
-    return NextResponse.redirect(await speechUrl(path, text, voice, speakLang, usage), { headers: { "Cache-Control": "private, max-age=3000" } });
+    return NextResponse.redirect(await speechUrl(path, text, voice, speakLang, usage, style, clean), { headers: { "Cache-Control": "private, max-age=3000" } });
   } catch (err) {
     console.error("speech failed", err);
     const forAdmin = voiceProblemForAdmin(err);

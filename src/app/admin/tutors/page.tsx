@@ -8,6 +8,7 @@ import { collectPrepared, lessonId, type PreparingStatus } from "@/lib/ai/prepar
 import { readProblem, type Problem } from "@/lib/tutor-status";
 import { dangerBtn, Field, ghostBtn, input, Notice, primaryBtn } from "@/components/admin-ui";
 import { PlayButton } from "@/components/PlayButton";
+import { LAB_SETTINGS, LAB_VOICES, labVoiceLabel } from "@/lib/voice-lab";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { setup } from "@/lib/tutor-server";
 import { getCurriculum, gradeLabel } from "@/lib/curriculum";
@@ -438,6 +439,37 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
           ))}
           {!tutors.length && <li className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">No tutors yet. Add one below.</li>}
         </ul>
+
+        {voiceOn && (
+          <section id="compare-voices" className="mt-10 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h2 className="text-lg font-semibold">Compare voices</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              The same short lesson, with Sanskrit words, a quote in Devanagari and a sum, recorded in different ways. Listen in each
+              language and tell us which sounds best. Each one is recorded once, the first time you press it (about ₹2 each, about ₹50 for every button).
+            </p>
+            {LANGS.map((lang) => (
+              <details key={lang} className="mt-3 rounded-xl bg-slate-50 p-3" open={lang === "en"}>
+                <summary className="cursor-pointer font-semibold">{LANG_NAME_EN[lang]}</summary>
+                {LAB_SETTINGS.map((s) => (
+                  <div key={s.id} className="mt-3">
+                    <p className="font-medium">{s.title}</p>
+                    <p className="text-sm text-slate-600">{s.about}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {LAB_VOICES[s.id][lang].map((v) => (
+                        <PlayButton
+                          key={v}
+                          src={`/api/tutor/audio?kind=lab&setting=${s.id}&voice=${v}&lang=${lang}`}
+                          label={labVoiceLabel(v)}
+                          className="px-3 py-1"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </details>
+            ))}
+          </section>
+        )}
 
         {voiceOn && (
           <section className="mt-10">
