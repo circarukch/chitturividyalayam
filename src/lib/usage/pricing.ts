@@ -30,4 +30,7 @@ export function claudeCostUsd(model: string, t: TokenCounts, batch = false) {
   return batch ? usd * BATCH_DISCOUNT : usd;
 }
 
-export const voiceCostInr = (characters: number) => characters * VOICE_INR_PER_CHAR;
+/** Rupees per character for each Sarvam voice model (Bulbul v4 Flash is cheaper than v3). */
+const VOICE_MODEL_INR_PER_CHAR: Record<string, number> = { "bulbul:v3": VOICE_INR_PER_CHAR, "bulbul:v4-flash": 20 / 10_000 };
+
+export const voiceCostInr = (characters: number, model = "bulbul:v3") => characters * (VOICE_MODEL_INR_PER_CHAR[model] ?? VOICE_INR_PER_CHAR);

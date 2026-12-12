@@ -1,5 +1,5 @@
 import "server-only";
-import { fingerprint, speechPieces } from "@/lib/speech";
+import { lessonAudioFolder, speechPieces } from "@/lib/speech";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import type { Lang } from "@/lib/tutors";
 
@@ -22,8 +22,7 @@ export async function voiceStatus(
 
   const jobs = lessons.flatMap((l) => {
     const parts = speechPieces(l.body).length;
-    const folder = `lessons/${l.chapter_id}/${l.lang}/${fingerprint(l.body)}`;
-    return voices.map((voice) => ({ key: `${l.chapter_id}_${l.lang}`, voice, parts, prefix: `${folder}/${voice}` }));
+    return voices.map((voice) => ({ key: `${l.chapter_id}_${l.lang}`, voice, parts, prefix: lessonAudioFolder(l.chapter_id, l.lang, l.body, voice) }));
   });
 
   // A few folders at a time, so a long chapter list doesn't flood storage.

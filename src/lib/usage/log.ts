@@ -87,13 +87,13 @@ export async function logClaude(
 }
 
 /** Saves the characters and cost of one new Sarvam recording. Never throws. */
-export async function logVoice(characters: number, voice: string, ctx: UsageContext) {
+export async function logVoice(characters: number, voice: string, ctx: UsageContext, model = "bulbul:v3") {
   await save({
     ...base(ctx),
     service: "voice",
     voice,
-    model: "bulbul:v3",
+    model,
     characters,
-    cost_inr: Number(voiceCostInr(characters).toFixed(4)),
+    cost_inr: Number(voiceCostInr(characters, model).toFixed(4)),
   });
 }

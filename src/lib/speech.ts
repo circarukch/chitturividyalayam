@@ -60,7 +60,17 @@ function splitLong(p: string): string[] {
       cur = "";
     }
     if (s.length > MAX_PIECE) {
-      for (let i = 0; i < s.length; i += MAX_PIECE) out.push(s.slice(i, i + MAX_PIECE).trim());
+      // A very long sentence: break it at a comma or space, never in the middle of a word.
+      let rest = s;
+      while (rest.length > MAX_PIECE) {
+        const head = rest.slice(0, MAX_PIECE);
+        const comma = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "));
+        const space = head.lastIndexOf(" ");
+        const cut = comma > MAX_PIECE / 2 ? comma + 1 : space > 0 ? space : MAX_PIECE;
+        out.push(rest.slice(0, cut).trim());
+        rest = rest.slice(cut);
+      }
+      cur += rest;
     } else cur += s;
   }
   if (cur.trim()) out.push(cur.trim());
@@ -97,6 +107,19 @@ export function speechPieces(markdown: string): string[] {
 
 /** The text of a piece for showing on screen. */
 export const pieceText = (piece: string) => piece.replace(/\u2063/g, "");
+
+/** The text of a piece for the voice: a line break between paragraphs, which Sarvam reads as a longer pause. */
+export const pieceSpeech = (piece: string) => piece.replace(/\s*\u2063/g, "\n");
+
+/**
+ * Bumped whenever the way recordings are made changes (voice settings, text clean-up), so every lesson is
+ * recorded again in the new way instead of mixing old and new recordings in one lesson.
+ */
+export const VOICE_VERSION = "steady1";
+
+/** The storage folder holding one voice's recordings of one saved lesson, a file per part. */
+export const lessonAudioFolder = (chapterId: string, lang: string, body: string, voice: string) =>
+  `lessons/${chapterId}/${lang}/${fingerprint(body)}/${voice}-${VOICE_VERSION}`;
 
 /** Short, stable fingerprint of a text, used to name recorded speech so a changed text is re-recorded. */
 export function fingerprint(text: string) {
