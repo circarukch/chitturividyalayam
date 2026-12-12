@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAuthConfigured } from "@/lib/supabase/config";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, homeFor, type Profile } from "@/lib/supabase/server";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { TERMS_VERSION } from "@/lib/terms";
 
@@ -86,13 +86,17 @@ export async function verifyCode(_prev: VerifyState, formData: FormData): Promis
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
-  if (error) return { error: "That code is wrong or has expired. Check the email or send a new code." };
-  if (signingUp) {
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error || !data.user) return { error: "That code is wrong or has expired. Check the email or send a new code." };
+  const [{ data: profile }] = await Promise.all([
+    supabase.from("profiles").select("id, email, role, status").eq("id", data.user.id).maybeSingle<Profile>(),
     // Kept on the account itself, so no database change is needed.
-    await supabase.auth.updateUser({ data: { terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION } });
-  }
-  redirect("/");
+    signingUp
+      ? supabase.auth.updateUser({ data: { terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION } })
+      : null,
+  ]);
+  // Straight to the right page, instead of via the front page and a second redirect.
+  redirect(profile ? homeFor(profile) : "/");
 }
 
 export async function logout() {

@@ -1,4 +1,7 @@
-import Link from "next/link";
+"use client";
+
+import Link, { useLinkStatus } from "next/link";
+import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/admin", label: "Student sign-ups" },
@@ -6,7 +9,19 @@ const LINKS = [
   { href: "/admin/tutors", label: "Tutors" },
 ] as const;
 
-export function AdminNav({ current }: { current: (typeof LINKS)[number]["href"] }) {
+/** Which tab the page belongs to: the longest tab address the current page starts with. */
+function currentTab(path: string) {
+  return [...LINKS].reverse().find((l) => path === l.href || path.startsWith(`${l.href}/`))?.href ?? "/admin";
+}
+
+/** Fades the tab the moment it's pressed, while its page loads. */
+function Label({ text }: { text: string }) {
+  const { pending } = useLinkStatus();
+  return <span className={pending ? "opacity-50" : undefined}>{text}</span>;
+}
+
+export function AdminNav() {
+  const current = currentTab(usePathname());
   return (
     <nav aria-label="Admin sections" className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-5xl gap-6 overflow-x-auto px-4">
@@ -19,7 +34,7 @@ export function AdminNav({ current }: { current: (typeof LINKS)[number]["href"] 
               l.href === current ? "border-brand text-brand" : "border-transparent text-slate-600 hover:text-slate-900"
             }`}
           >
-            {l.label}
+            <Label text={l.label} />
           </Link>
         ))}
       </div>

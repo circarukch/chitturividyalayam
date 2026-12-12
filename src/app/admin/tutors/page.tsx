@@ -1,9 +1,8 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import { deleteTutor, saveTutor } from "@/app/actions/tutors";
-import { AdminNav } from "@/components/AdminNav";
 import { dangerBtn, Field, ghostBtn, input, Notice, primaryBtn } from "@/components/admin-ui";
 import { PlayButton } from "@/components/PlayButton";
-import { TopBar } from "@/components/TopBar";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { setup } from "@/lib/tutor-server";
 import { getCurriculum, gradeLabel } from "@/lib/curriculum";
@@ -105,7 +104,7 @@ function FlagBadge({ flag }: { flag: Question["flag"] }) {
 }
 
 export default async function AdminTutorsPage({ searchParams }: PageProps<"/admin/tutors">) {
-  const me = await requireProfile((p) => p.role === "admin");
+  await requireProfile((p) => p.role === "admin");
   const { msg } = await searchParams;
   const supabase = await createClient();
   const since = daysAgo(30);
@@ -149,9 +148,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
   const voiceOn = setup.voice && setup.storage;
 
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <TopBar email={me.email} label="Admin" />
-      <AdminNav current="/admin/tutors" />
+    <>
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold sm:text-3xl">Tutors</h1>
         <p className="mt-1 text-slate-600">
@@ -231,11 +228,11 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
                 <summary className={`inline-block ${ghostBtn}`}>Edit tutor</summary>
                 <form action={saveTutor} className="mt-3 rounded-xl bg-slate-50 p-4">
                   <TutorFields t={t} nextPosition={next} />
-                  <button className={`mt-3 ${primaryBtn}`}>Save</button>
+                  <SubmitButton className={`mt-3 ${primaryBtn}`} pendingText="Saving…">Save</SubmitButton>
                 </form>
                 <form action={deleteTutor} className="mt-3">
                   <input type="hidden" name="id" value={t.id} />
-                  <button className={dangerBtn}>Delete tutor</button>
+                  <SubmitButton className={dangerBtn} pendingText="Deleting…" confirm="Press again to delete tutor">Delete tutor</SubmitButton>
                 </form>
               </details>
             </li>
@@ -268,7 +265,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
         <h2 className="mt-10 mb-3 text-lg font-semibold">Add a tutor</h2>
         <form action={saveTutor} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
           <TutorFields nextPosition={next} />
-          <button className={`mt-4 ${primaryBtn}`}>Add tutor</button>
+          <SubmitButton className={`mt-4 ${primaryBtn}`} pendingText="Adding…">Add tutor</SubmitButton>
         </form>
 
         <h2 className="mt-10 mb-3 text-lg font-semibold">Latest questions students asked</h2>
@@ -296,6 +293,6 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
           </ul>
         )}
       </main>
-    </div>
+    </>
   );
 }

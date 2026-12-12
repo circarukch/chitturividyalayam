@@ -1,9 +1,11 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cache } from "react";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerClient } from "@supabase/ssr";
 import { supabaseKey, supabaseUrl } from "./config";
 import { sessionOnly } from "./cookies";
+import { USER_HEADER } from "./user-header";
 
 export type Role = "admin" | "student";
 export type Status = "pending" | "approved" | "rejected";
@@ -29,19 +31,26 @@ export async function createClient() {
   });
 }
 
-/** The signed-in user's profile, or null when signed out. */
-export async function getProfile(): Promise<Profile | null> {
+/**
+ * The signed-in user's profile, or null when signed out. Asked once per request, however many
+ * parts of the page need it. The proxy has already checked the login, so its user id is reused;
+ * database rules still only return a profile this login is allowed to see.
+ */
+export const getProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+  let userId = (await headers()).get(USER_HEADER);
+  if (!userId) {
+    const { data } = await supabase.auth.getClaims();
+    userId = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
+  }
   if (!userId) return null;
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, email, role, status")
     .eq("id", userId)
-    .single<Profile>();
+    .maybeSingle<Profile>();
   return profile ?? null;
-}
+});
 
 /** Where a signed-in user belongs. */
 export function homeFor(profile: Profile) {

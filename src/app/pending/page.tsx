@@ -14,8 +14,15 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
   const profile = await requireProfile((p) => p.role === "student" && p.status !== "approved");
   const { edit } = await searchParams;
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select(DETAIL_COLUMNS).eq("id", profile.id).single<StudentDetails>();
-  const details = data ?? ({} as Partial<StudentDetails>);
+  const [{ data }, consents] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select(`${DETAIL_COLUMNS}, consent_email_sent_at`)
+      .eq("id", profile.id)
+      .single<StudentDetails & { consent_email_sent_at: string | null }>(),
+    latestConsents([profile.id]),
+  ]);
+  const details: Partial<StudentDetails> = data ?? {};
   const rejected = profile.status === "rejected";
   const filled = hasDetails(details);
 
@@ -48,10 +55,6 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
     );
   }
 
-  const [{ data: sentRow }, consents] = await Promise.all([
-    supabase.from("profiles").select("consent_email_sent_at").eq("id", profile.id).single<{ consent_email_sent_at: string | null }>(),
-    latestConsents([profile.id]),
-  ]);
   const consent = consents.get(profile.id);
   const consented = hasConsent(consent);
 
@@ -90,7 +93,7 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
             <p lang="te" className="mt-1 text-sm text-slate-600">
               మీ తల్లిదండ్రుల ఈమెయిల్‌కు అనుమతి లింక్ పంపాము. దయచేసి ఈమెయిల్ చూసి అనుమతి ఇవ్వమని అడగండి.
             </p>
-            <ConsentEmailForm email={details.parent_email ?? null} sentAt={sentRow?.consent_email_sent_at ?? null} />
+            <ConsentEmailForm email={details.parent_email ?? null} sentAt={data?.consent_email_sent_at ?? null} />
           </>
         )}
       </section>

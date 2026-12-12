@@ -1,14 +1,13 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteChapter, saveChapter } from "@/app/actions/curriculum";
-import { AdminNav } from "@/components/AdminNav";
 import { dangerBtn, Field, ghostBtn, input, Notice, primaryBtn } from "@/components/admin-ui";
 import { MaterialList } from "@/components/MaterialList";
-import { TopBar } from "@/components/TopBar";
 import { UploadMaterialForm } from "@/components/UploadMaterialForm";
 import { chapterNumberLabel } from "@/lib/chapter-label";
-import { getCurriculum, getSubject, gradeLabel, type Chapter } from "@/lib/curriculum";
+import { getCurriculum, gradeLabel, type Chapter } from "@/lib/curriculum";
 import { MATERIAL_COLUMNS, type Material } from "@/lib/materials";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { uploadOptions } from "@/lib/upload-options";
@@ -37,31 +36,31 @@ function ChapterFields({ subjectId, c, nextNumber, nextPart }: { subjectId: stri
 }
 
 export default async function SubjectChaptersPage({ params, searchParams }: PageProps<"/admin/curriculum/[subjectId]">) {
-  const me = await requireProfile((p) => p.role === "admin");
-  const subject = await getSubject((await params).subjectId);
-  if (!subject) notFound();
-  const { msg } = await searchParams;
-  const last = subject.chapters.at(-1);
-  const nextNumber = (last?.number ?? 0) + 1;
-
+  await requireProfile((p) => p.role === "admin");
+  const [{ subjectId }, { msg }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
+  // The whole curriculum (which holds this subject and its chapters) and this subject's files, at the same time.
   const [curriculum, { data }] = await Promise.all([
     getCurriculum(),
-    subject.chapters.length
+    /^[0-9a-f-]{36}$/i.test(subjectId)
       ? supabase
           .from("materials")
-          .select(MATERIAL_COLUMNS)
-          .in("chapter_id", subject.chapters.map((c) => c.id))
+          .select(`${MATERIAL_COLUMNS}, chapters!inner(subject_id)`)
+          .eq("chapters.subject_id", subjectId)
           .order("created_at", { ascending: true })
           .returns<Material[]>()
-      : Promise.resolve({ data: [] as Material[] }),
+      : { data: [] as Material[] },
   ]);
+  const grade = curriculum.find((g) => g.subjects.some((s) => s.id === subjectId));
+  const found = grade?.subjects.find((s) => s.id === subjectId);
+  if (!grade || !found) notFound();
+  const subject = { ...found, grade };
+  const last = subject.chapters.at(-1);
+  const nextNumber = (last?.number ?? 0) + 1;
   const materials = data ?? [];
 
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <TopBar email={me.email} label="Admin" />
-      <AdminNav current="/admin/curriculum" />
+    <>
       <main className="mx-auto max-w-5xl px-4 py-8">
         <Link href={`/admin/curriculum?grade=${subject.grade_id}`} className="text-sm text-brand hover:underline">
           ← {subject.grade.name} subjects
@@ -95,12 +94,12 @@ export default async function SubjectChaptersPage({ params, searchParams }: Page
                 <summary className={`inline-block ${ghostBtn}`}>Edit chapter</summary>
                 <form action={saveChapter} className="mt-3 rounded-xl bg-slate-50 p-4">
                   <ChapterFields subjectId={subject.id} c={c} nextNumber={nextNumber} />
-                  <button className={`mt-3 ${primaryBtn}`}>Save</button>
+                  <SubmitButton className={`mt-3 ${primaryBtn}`} pendingText="Saving…">Save</SubmitButton>
                 </form>
                 <form action={deleteChapter} className="mt-3">
                   <input type="hidden" name="subject_id" value={subject.id} />
                   <input type="hidden" name="id" value={c.id} />
-                  <button className={dangerBtn}>Delete chapter</button>
+                  <SubmitButton className={dangerBtn} pendingText="Deleting…" confirm="Press again to delete chapter">Delete chapter</SubmitButton>
                 </form>
               </details>
             </li>
@@ -112,10 +111,10 @@ export default async function SubjectChaptersPage({ params, searchParams }: Page
           <summary className={`inline-block ${ghostBtn}`}>Add a chapter without a file</summary>
           <form action={saveChapter} className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
             <ChapterFields subjectId={subject.id} nextNumber={nextNumber} nextPart={last?.part} />
-            <button className={`mt-4 ${primaryBtn}`}>Add chapter</button>
+            <SubmitButton className={`mt-4 ${primaryBtn}`} pendingText="Adding…">Add chapter</SubmitButton>
           </form>
         </details>
       </main>
-    </div>
+    </>
   );
 }

@@ -1,10 +1,10 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { deleteGrade, deleteSubject, saveGrade, saveSubject } from "@/app/actions/curriculum";
-import { AdminNav } from "@/components/AdminNav";
 import { dangerBtn, Field, ghostBtn, input, Notice, primaryBtn } from "@/components/admin-ui";
-import { TopBar } from "@/components/TopBar";
 import { UploadMaterialForm } from "@/components/UploadMaterialForm";
+import { LinkPending } from "@/components/LinkPending";
 import { getCurriculum, gradeLabel, type Grade, type GradeWithSubjects, type Subject } from "@/lib/curriculum";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { uploadOptions } from "@/lib/upload-options";
@@ -62,13 +62,11 @@ function SubjectFields({ s, gradeId, grades, nextPosition }: { s?: Subject; grad
   );
 }
 
-async function fileCounts(grade: GradeWithSubjects) {
+/** How many files each subject has, counting every uploaded file once. */
+function fileCounts(grade: GradeWithSubjects, chapterIds: { chapter_id: string }[]) {
   const chapterToSubject = new Map(grade.subjects.flatMap((s) => s.chapters.map((c) => [c.id, s.id] as const)));
   const counts = new Map<string, number>();
-  if (!chapterToSubject.size) return counts;
-  const supabase = await createClient();
-  const { data } = await supabase.from("materials").select("chapter_id").in("chapter_id", [...chapterToSubject.keys()]);
-  for (const row of data ?? []) {
+  for (const row of chapterIds) {
     const s = chapterToSubject.get(row.chapter_id);
     if (s) counts.set(s, (counts.get(s) ?? 0) + 1);
   }
@@ -76,19 +74,21 @@ async function fileCounts(grade: GradeWithSubjects) {
 }
 
 export default async function CurriculumPage({ searchParams }: PageProps<"/admin/curriculum">) {
-  const me = await requireProfile((p) => p.role === "admin");
+  await requireProfile((p) => p.role === "admin");
   const { msg, grade: gradeParam } = await searchParams;
-  const curriculum = await getCurriculum();
+  const supabase = await createClient();
+  const [curriculum, { data: files }] = await Promise.all([
+    getCurriculum(),
+    supabase.from("materials").select("chapter_id").returns<{ chapter_id: string }[]>(),
+  ]);
   const grade = curriculum.find((g) => g.id === gradeParam) ?? curriculum[0];
   const subjects = grade?.subjects ?? [];
-  const counts = grade ? await fileCounts(grade) : new Map<string, number>();
+  const counts = grade ? fileCounts(grade, files ?? []) : new Map<string, number>();
   const nextSubject = Math.max(0, ...subjects.map((s) => s.position)) + 1;
   const nextGrade = Math.max(0, ...curriculum.map((g) => g.position)) + 1;
 
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <TopBar email={me.email} label="Admin" />
-      <AdminNav current="/admin/curriculum" />
+    <>
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold sm:text-3xl">Subjects & Chapters</h1>
         <p className="mt-1 text-slate-600">
@@ -107,6 +107,7 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/admin
               }`}
             >
               🎓 {gradeLabel(g)}
+              <LinkPending />
             </Link>
           ))}
         </nav>
@@ -118,18 +119,18 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/admin
                 <h3 className="mb-3 font-semibold">Edit {grade.name}</h3>
                 <form action={saveGrade}>
                   <GradeFields g={grade} nextPosition={nextGrade} />
-                  <button className={`mt-3 ${primaryBtn}`}>Save</button>
+                  <SubmitButton className={`mt-3 ${primaryBtn}`} pendingText="Saving…">Save</SubmitButton>
                 </form>
                 <form action={deleteGrade} className="mt-3">
                   <input type="hidden" name="id" value={grade.id} />
-                  <button className={dangerBtn}>Delete grade</button>
+                  <SubmitButton className={dangerBtn} pendingText="Deleting…" confirm="Press again to delete grade">Delete grade</SubmitButton>
                 </form>
               </div>
             )}
             <form action={saveGrade} className="rounded-2xl border border-slate-200 bg-white p-4">
               <h3 className="mb-3 font-semibold">Add a grade</h3>
               <GradeFields nextPosition={nextGrade} />
-              <button className={`mt-3 ${primaryBtn}`}>Add grade</button>
+              <SubmitButton className={`mt-3 ${primaryBtn}`} pendingText="Adding…">Add grade</SubmitButton>
             </form>
           </div>
         </details>
@@ -164,12 +165,12 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/admin
                       <summary className={`inline-block ${ghostBtn}`}>Edit subject</summary>
                       <form action={saveSubject} className="mt-3 rounded-xl bg-slate-50 p-4">
                         <SubjectFields s={s} gradeId={grade.id} grades={curriculum} nextPosition={nextSubject} />
-                        <button className={`mt-3 ${primaryBtn}`}>Save</button>
+                        <SubmitButton className={`mt-3 ${primaryBtn}`} pendingText="Saving…">Save</SubmitButton>
                       </form>
                       <form action={deleteSubject} className="mt-3">
                         <input type="hidden" name="id" value={s.id} />
                         <input type="hidden" name="grade_id" value={grade.id} />
-                        <button className={dangerBtn}>Delete subject and its chapters</button>
+                        <SubmitButton className={dangerBtn} pendingText="Deleting…" confirm="Press again to delete subject and its chapters">Delete subject and its chapters</SubmitButton>
                       </form>
                     </details>
                   </li>
@@ -181,11 +182,11 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/admin
             <h2 className="mt-10 mb-3 text-lg font-semibold">Add a subject to {grade.name}</h2>
             <form action={saveSubject} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
               <SubjectFields gradeId={grade.id} grades={curriculum} nextPosition={nextSubject} />
-              <button className={`mt-4 ${primaryBtn}`}>Add subject</button>
+              <SubmitButton className={`mt-4 ${primaryBtn}`} pendingText="Adding…">Add subject</SubmitButton>
             </form>
           </>
         )}
       </main>
-    </div>
+    </>
   );
 }
