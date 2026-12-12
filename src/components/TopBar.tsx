@@ -4,9 +4,22 @@ import logo from "../../public/logo.png";
 import { LogoutButton } from "./LogoutButton";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function TopBar({ email, label, home = "/", profile }: { email: string; label?: string; home?: string; profile?: boolean }) {
+export function TopBar({
+  email,
+  label,
+  home = "/",
+  profile,
+  belowBanner,
+}: {
+  email: string;
+  label?: string;
+  home?: string;
+  profile?: boolean;
+  /** A banner above already leaves room for the phone's notch. */
+  belowBanner?: boolean;
+}) {
   return (
-    <header className="border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)]">
+    <header className={`border-b border-slate-200 bg-white ${belowBanner ? "" : "pt-[env(safe-area-inset-top)]"}`}>
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
         {/* A plain link, so a click reloads this user's home page. It goes there directly, without a stop at the front page. */}
         <a href={home} className="mr-auto flex items-center gap-3 rounded-full font-bold text-brand-dark">

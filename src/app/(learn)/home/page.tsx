@@ -4,27 +4,34 @@ import { getCurriculum } from "@/lib/curriculum";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { ConsentEmailForm } from "@/components/ConsentEmailForm";
 import { hasConsent, latestConsents } from "@/lib/consent";
+import { PreviewOff } from "@/components/PreviewBanner";
+import { viewedFor } from "@/lib/view-as";
 
 export const metadata: Metadata = { title: "Choose a grade" };
 
 export default async function StudentHome() {
-  const profile = await requireProfile((p) => p.role === "student" && p.status === "approved");
+  const me = await requireProfile((p) => (p.role === "student" && p.status === "approved") || p.role === "admin");
+  // An admin previewing sees the student they picked on View as (or no one's details).
+  const { preview, person } = await viewedFor("student", me);
+  const profile = preview ? person : me;
   const supabase = await createClient();
   // Asked for all at once, so the page doesn't wait on each in turn.
-  const [curriculum, consents, { data: me }] = await Promise.all([
+  const [curriculum, consents, { data: extra }] = await Promise.all([
     getCurriculum(),
-    latestConsents([profile.id]),
-    supabase
-      .from("profiles")
-      .select("parent_email, consent_email_sent_at")
-      .eq("id", profile.id)
-      .maybeSingle<{ parent_email: string | null; consent_email_sent_at: string | null }>(),
+    latestConsents(profile ? [profile.id] : []),
+    profile
+      ? supabase
+          .from("profiles")
+          .select("parent_email, consent_email_sent_at")
+          .eq("id", profile.id)
+          .maybeSingle<{ parent_email: string | null; consent_email_sent_at: string | null }>()
+      : { data: null },
   ]);
   const grades = curriculum.filter((g) => g.subjects.length);
   // Students approved before parent consent existed are asked to send the link too.
-  const consentAsk = hasConsent(consents.get(profile.id))
+  const consentAsk = !profile || hasConsent(consents.get(profile.id))
     ? null
-    : (me ?? { parent_email: null, consent_email_sent_at: null });
+    : (extra ?? { parent_email: null, consent_email_sent_at: null });
   return (
     <>
       <main className="mx-auto max-w-5xl px-4 py-8">
@@ -35,7 +42,11 @@ export default async function StudentHome() {
               Because you are under 18, a parent or guardian needs to agree that you can use this site. Enter their email and we
               will send them a link to read and agree.
             </p>
-            <ConsentEmailForm email={consentAsk.parent_email} sentAt={consentAsk.consent_email_sent_at} />
+            {preview ? (
+              <PreviewOff>The student types their parent&rsquo;s email here. Switched off in the admin preview.</PreviewOff>
+            ) : (
+              <ConsentEmailForm email={consentAsk.parent_email} sentAt={consentAsk.consent_email_sent_at} />
+            )}
           </section>
         )}
         <h1 className="text-2xl font-bold sm:text-3xl">Which grade do you want to study?</h1>

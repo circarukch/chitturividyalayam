@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGrade } from "@/lib/curriculum";
 import { canLearn } from "@/lib/access";
+import { showAdminTools } from "@/lib/view-as";
 import { requireProfile } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { startLesson } from "@/app/actions/tutors";
@@ -17,6 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/grade/[gradeId]">
 /** Step 2 after logging in: the chosen grade's subjects, each opening to show its chapters. */
 export default async function GradePage({ params }: PageProps<"/grade/[gradeId]">) {
   const me = await requireProfile(canLearn);
+  const admin = await showAdminTools(me);
   const [grade, { tutor: current, tutors }, jar] = await Promise.all([getGrade((await params).gradeId), myTutor(me), cookies()]);
   if (!grade) notFound();
   const lastLang = jar.get(LANG_COOKIE)?.value;
@@ -26,8 +28,8 @@ export default async function GradePage({ params }: PageProps<"/grade/[gradeId]"
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
-      <Link href={me.role === "admin" ? "/admin/curriculum" : "/home"} className="text-sm text-brand hover:underline">
-        ← {me.role === "admin" ? "Back to admin" : "Choose another grade"}
+      <Link href={admin ? "/admin/curriculum" : "/home"} className="text-sm text-brand hover:underline">
+        ← {admin ? "Back to admin" : "Choose another grade"}
       </Link>
       <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
         {grade.name}

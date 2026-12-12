@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSubject, gradeLabel } from "@/lib/curriculum";
 import { canLearn } from "@/lib/access";
+import { showAdminTools } from "@/lib/view-as";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 
 export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]">): Promise<Metadata> {
@@ -11,6 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]
 
 export default async function SubjectPage({ params }: PageProps<"/learn/[subjectId]">) {
   const me = await requireProfile(canLearn);
+  const admin = await showAdminTools(me);
   const { subjectId } = await params;
   const supabase = await createClient();
   // The subject and its file counts at the same time (files are matched to chapters through the join).
@@ -25,8 +27,8 @@ export default async function SubjectPage({ params }: PageProps<"/learn/[subject
   return (
     <>
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <Link href={me.role === "admin" ? `/admin/curriculum/${subject.id}` : `/grade/${subject.grade.id}`} className="text-sm text-brand hover:underline">
-          ← {me.role === "admin" ? "Back to admin" : `${subject.grade.name} subjects`}
+        <Link href={admin ? `/admin/curriculum/${subject.id}` : `/grade/${subject.grade.id}`} className="text-sm text-brand hover:underline">
+          ← {admin ? "Back to admin" : `${subject.grade.name} subjects`}
         </Link>
         <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
           {subject.name_en}

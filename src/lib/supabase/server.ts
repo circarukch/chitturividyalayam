@@ -7,7 +7,7 @@ import { supabaseKey, supabaseUrl } from "./config";
 import { sessionOnly } from "./cookies";
 import { USER_HEADER } from "./user-header";
 
-export type Role = "admin" | "student";
+export type Role = "admin" | "student" | "principal" | "teacher";
 export type Status = "pending" | "approved" | "rejected";
 export type Profile = { id: string; email: string; role: Role; status: Status };
 
@@ -55,6 +55,8 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
 /** Where a signed-in user belongs. */
 export function homeFor(profile: Profile) {
   if (profile.role === "admin") return "/admin";
+  if (profile.role === "principal") return "/principal";
+  if (profile.role === "teacher") return "/teacher";
   return profile.status === "approved" ? "/home" : "/pending";
 }
 
