@@ -40,10 +40,13 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
         </p>
         <p className="mt-1 break-all text-sm text-slate-500">{profile.email}</p>
         <StudentDetailsForm
+          signUpEmail={profile.email}
           editing={filled}
           idName={details.school_id_name ?? (details.school_id_path ? "ID card" : null)}
           initial={{
             student_name: details.student_name ?? "",
+            // First time: the sign-up email is taken to be the student's own. They can move it to the parent's email instead.
+            student_email: filled ? (details.student_email ?? "") : (details.student_email ?? (details.parent_email ? "" : profile.email)),
             parent_name: details.parent_name ?? "",
             parent_mobile: details.parent_mobile ?? "",
             parent_email: details.parent_email ?? "",
@@ -60,6 +63,7 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
 
   const rows = [
     ["Student name", details.student_name],
+    ["Student email", details.student_email || "None"],
     ["Parent name", details.parent_name],
     ["Parent mobile", formatMobile(details.parent_mobile)],
     ["Parent email", details.parent_email],

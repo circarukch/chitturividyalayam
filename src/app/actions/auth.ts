@@ -6,6 +6,7 @@ import { isAuthConfigured } from "@/lib/supabase/config";
 import { createClient, homeFor, type Profile } from "@/lib/supabase/server";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { TERMS_VERSION } from "@/lib/terms";
+import { findLoginTarget, sendLinkedCode } from "@/lib/login-email";
 
 export type AuthState = {
   step: "email" | "code";
@@ -50,6 +51,26 @@ export async function sendCode(prev: AuthState, formData: FormData): Promise<Aut
     notice = "You already have an account with this email, so we sent you a code to log in instead.";
   }
 
+  // The account's other email (student's or parent's): the site sends the code to it.
+  const target = await findLoginTarget(email);
+  if (target.kind === "linked") {
+    if (mode === "signup") notice = "This email is already linked to a student's account, so we sent you a code to log in instead.";
+    const sent = await sendLinkedCode(target, email);
+    if (sent.error) return { step: "email", mode, email, error: sent.error };
+    return { step: "code", mode: "login", email, notice, sentAt: Date.now() };
+  }
+  if (mode === "login" && target.kind === "shared") {
+    return {
+      step: "email",
+      mode,
+      email,
+      error: "This parent email is used by more than one student, so we can't tell whose account to open. Please log in with the student's own email.",
+    };
+  }
+  if (mode === "login" && target.kind === "none" && isServiceConfigured) {
+    return { step: "email", mode, email, error: "No account uses this email yet. Please sign up first." };
+  }
+
   const supabase = await createClient();
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
@@ -85,8 +106,14 @@ export async function verifyCode(_prev: VerifyState, formData: FormData): Promis
     return { error: "Please tick the box to agree to the Terms and Conditions." };
   }
 
+  // A code sent to the account's other email is checked against the account's sign-up email.
+  let accountEmail = email;
+  if (!signingUp) {
+    const target = await findLoginTarget(email);
+    if (target.kind === "linked") accountEmail = target.accountEmail;
+  }
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  const { data, error } = await supabase.auth.verifyOtp({ email: accountEmail, token, type: "email" });
   if (error || !data.user) return { error: "That code is wrong or has expired. Check the email or send a new code." };
   const [{ data: profile }] = await Promise.all([
     supabase.from("profiles").select("id, email, role, status").eq("id", data.user.id).maybeSingle<Profile>(),

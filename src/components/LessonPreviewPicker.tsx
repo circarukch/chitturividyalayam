@@ -45,7 +45,7 @@ export function LessonPreviewPicker({ grades, tutors }: { grades: PickerGrade[];
       className="grid gap-3 sm:grid-cols-6"
       onSubmit={(e) => {
         e.preventDefault();
-        if (subject && chapter) router.push(`/learn/${subject.id}/${chapter.id}?tutor=${tutorId}&lang=${lang}`);
+        if (subject && chapter) router.push(`/learn/${subject.id}/${chapter.id}?tutor=${tutorId}&lang=${lang}&preview=1`);
       }}
     >
       <Field label="Grade" className="sm:col-span-2">

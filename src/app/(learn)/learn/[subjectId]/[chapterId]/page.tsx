@@ -12,7 +12,9 @@ import { rewriteLesson } from "@/app/actions/tutors";
 import { LESSON_TAG } from "@/lib/ai/client";
 import { TutorLesson } from "@/components/TutorLesson";
 import { getTutor, myTutor, setup } from "@/lib/tutor-server";
-import { isLang, LANG_NAME_EN, type Lang } from "@/lib/tutors";
+import { isLang, LANG_COOKIE, LANG_NAME_EN, type Lang } from "@/lib/tutors";
+import { cookies } from "next/headers";
+import { ChooseTutorAndLanguage } from "@/components/ChooseTutorAndLanguage";
 
 export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]/[chapterId]">): Promise<Metadata> {
   return { title: (await getChapter((await params).chapterId))?.chapter.title_en ?? "Chapter" };
@@ -21,12 +23,13 @@ export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]
 export default async function ChapterPage({ params, searchParams }: PageProps<"/learn/[subjectId]/[chapterId]">) {
   const me = await requireProfile(canLearn);
   const p = await params;
-  const { msg, tutor: tutorParam, lang: langParam } = await searchParams;
+  const { msg, tutor: tutorParam, lang: langParam, preview: previewParam } = await searchParams;
   const supabase = await createClient();
-  // Admins can open any tutor (from the Tutors tab) without changing their own choice.
-  const previewId = me.role === "admin" && typeof tutorParam === "string" ? tutorParam : null;
+  // The tutor picked in "Choose your tutor and language" (or, for admins, from the Tutors tab).
+  const pickedId = typeof tutorParam === "string" ? tutorParam : null;
+  const isPreview = me.role === "admin" && previewParam === "1";
   // Everything the page needs, asked for at the same time rather than one after another.
-  const [found, { data }, preview, mine, { data: lessonRows }] = await Promise.all([
+  const [found, { data }, picked, mine, { data: lessonRows }, jar] = await Promise.all([
     getChapter(p.chapterId),
     supabase
       .from("materials")
@@ -34,7 +37,7 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
       .eq("chapter_id", p.chapterId)
       .order("created_at", { ascending: true })
       .returns<Material[]>(),
-    previewId ? getTutor(previewId) : null,
+    pickedId ? getTutor(pickedId) : null,
     myTutor(me),
     supabase
       .from("lessons")
@@ -42,28 +45,40 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
       .eq("chapter_id", p.chapterId)
       .eq("model", LESSON_TAG)
       .returns<{ lang: Lang; body: string }[]>(),
+    cookies(),
   ]);
   if (!found || found.subject.id !== p.subjectId) notFound();
   const { subject, chapter } = found;
   const materials = data ?? [];
-  const tutor = preview ?? mine.tutor;
+  // Students only get tutors that are switched on; admins can listen to any.
+  const tutor = picked && (picked.active || me.role === "admin") ? picked : null;
   const startLang = isLang(langParam) ? langParam : undefined;
+  const lastLang = jar.get(LANG_COOKIE)?.value;
   const saved = Object.fromEntries((lessonRows ?? []).map((l) => [l.lang, l.body]));
   const here = `/learn/${subject.id}/${chapter.id}`;
 
   return (
     <>
       <main className="mx-auto max-w-3xl px-4 py-8">
-        <Link href={`/learn/${subject.id}`} className="text-sm text-brand hover:underline">
-          ← {subject.name_en}
+        <Link href={`/grade/${subject.grade_id}`} className="text-sm text-brand hover:underline">
+          ← All subjects and chapters
         </Link>
-        <p className="mt-3 text-sm font-semibold uppercase text-slate-500">
+        <p className="mt-3 text-sm text-slate-500">{subject.name_en}</p>
+        <p className="text-sm font-semibold uppercase text-slate-500">
           {chapterNumberLabel(chapter)}
         </p>
         <h1 className="text-2xl font-bold sm:text-3xl">{chapter.title_en}</h1>
         <p lang="te" className="mt-1 text-lg text-slate-600">{chapter.title_te}</p>
         <Notice msg={msg} />
 
+        {!tutor && (
+          <ChooseTutorAndLanguage
+            chapterPath={here}
+            tutors={mine.tutors}
+            current={mine.tutor?.id}
+            lang={isLang(lastLang) ? lastLang : "en"}
+          />
+        )}
         {tutor && (
           <TutorLesson
             key={tutor.id}
@@ -74,7 +89,7 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
             hasMaterials={materials.length > 0}
             backHref={here}
             initialLang={startLang}
-            preview={Boolean(preview)}
+            preview={isPreview}
           />
         )}
         {me.role === "admin" && (lessonRows ?? []).length > 0 && (

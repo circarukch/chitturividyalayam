@@ -18,9 +18,9 @@ export function AdminDetailsEditor({ id, values }: { id: string; values: Partial
             <span className="mb-1 block text-sm font-medium">{f.label}</span>
             <input
               name={f.name}
-              required
+              required={f.name !== "student_email"}
               maxLength={f.max}
-              type={f.name === "parent_mobile" ? "tel" : f.name === "parent_email" ? "email" : "text"}
+              type={f.name === "parent_mobile" ? "tel" : f.name.endsWith("_email") ? "email" : "text"}
               defaultValue={values[f.name] ?? ""}
               className={input}
             />
