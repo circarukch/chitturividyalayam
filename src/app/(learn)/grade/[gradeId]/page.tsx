@@ -4,6 +4,11 @@ import { notFound } from "next/navigation";
 import { getGrade } from "@/lib/curriculum";
 import { canLearn } from "@/lib/access";
 import { requireProfile } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { startLesson } from "@/app/actions/tutors";
+import { SubmitButton } from "@/components/SubmitButton";
+import { myTutor } from "@/lib/tutor-server";
+import { isLang, LANG_COOKIE, LANG_LABEL, LANG_NAME_EN, LANGS } from "@/lib/tutors";
 
 export async function generateMetadata({ params }: PageProps<"/grade/[gradeId]">): Promise<Metadata> {
   return { title: (await getGrade((await params).gradeId))?.name ?? "Grade" };
@@ -12,8 +17,11 @@ export async function generateMetadata({ params }: PageProps<"/grade/[gradeId]">
 /** Step 2 after logging in: the chosen grade's subjects, each opening to show its chapters. */
 export default async function GradePage({ params }: PageProps<"/grade/[gradeId]">) {
   const me = await requireProfile(canLearn);
-  const grade = await getGrade((await params).gradeId);
+  const [grade, { tutor: current, tutors }, jar] = await Promise.all([getGrade((await params).gradeId), myTutor(me), cookies()]);
   if (!grade) notFound();
+  const lastLang = jar.get(LANG_COOKIE)?.value;
+  const lang = isLang(lastLang) ? lastLang : "en";
+  const select = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand focus:outline-none";
   const subjects = grade.subjects.filter((s) => s.chapters.length);
 
   return (
@@ -25,10 +33,40 @@ export default async function GradePage({ params }: PageProps<"/grade/[gradeId]"
         {grade.name}
         {grade.board && ` · ${grade.board}`}
       </p>
-      <h1 className="text-2xl font-bold sm:text-3xl">Choose a subject and chapter</h1>
-      <p lang="te" className="mt-1 text-slate-600">సబ్జెక్టు మరియు అధ్యాయాన్ని ఎంచుకోండి</p>
+      <h1 className="text-2xl font-bold sm:text-3xl">Choose a chapter</h1>
+      <p lang="te" className="mt-1 text-slate-600">అధ్యాయాన్ని ఎంచుకోండి</p>
 
       {!subjects.length && <p className="mt-6 text-slate-600">Subjects for this grade will appear here soon.</p>}
+      {/* One form: the tutor and language chosen here go with whichever chapter's "Get explanation" is pressed. */}
+      <form action={startLesson}>
+      {tutors.length > 0 && subjects.length > 0 && (
+        <section className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold">Choose your tutor</span>
+            <select name="tutor_id" defaultValue={current?.id ?? tutors[0].id} className={select}>
+              {tutors.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.name_te}{t.name_hi ? ` · ${t.name_hi}` : ""})
+                </option>
+              ))}
+            </select>
+            <Link href={`/tutors?back=${encodeURIComponent(`/grade/${grade.id}`)}`} className="mt-1 inline-block text-sm text-brand underline">
+              Hear the tutors&apos; voices
+            </Link>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold">Choose the language</span>
+            <select name="lang" defaultValue={lang} className={select}>
+              {LANGS.map((l) => (
+                <option key={l} value={l}>
+                  {LANG_LABEL[l]}{l !== "en" ? ` (${LANG_NAME_EN[l]})` : ""}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-sm text-slate-500">Our tutors are AI (computer programs), not real people.</span>
+          </label>
+        </section>
+      )}
       <div className="mt-6 space-y-4">
         {subjects.map((s) => (
           <details
@@ -56,24 +94,42 @@ export default async function GradePage({ params }: PageProps<"/grade/[gradeId]"
             </summary>
             <ol className="divide-y divide-slate-200 border-t border-slate-200">
               {s.chapters.map((c) => (
-                <li key={c.id}>
-                  <Link href={`/learn/${s.id}/${c.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-slate-50">
+                <li key={c.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-4">
+                  <span className="flex min-w-0 items-center gap-4 sm:mr-auto">
                     <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-light text-sm font-bold text-brand-dark">
                       {c.number}
                     </span>
-                    <span className="mr-auto min-w-0">
+                    <span className="min-w-0">
                       {c.part != null && <span className="block text-xs font-semibold uppercase text-slate-500">Part {c.part}</span>}
                       <span className="block font-medium">{c.title_en}</span>
                       <span lang="te" className="block text-sm text-slate-600">{c.title_te}</span>
                     </span>
-                    <span className="shrink-0 text-sm font-semibold text-brand">Open</span>
-                  </Link>
+                  </span>
+                  <span className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center">
+                    {tutors.length > 0 && (
+                      <SubmitButton
+                        name="chapter_path"
+                        value={`/learn/${s.id}/${c.id}`}
+                        pendingText="Opening…"
+                        className="whitespace-nowrap rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark"
+                      >
+                        Get explanation
+                      </SubmitButton>
+                    )}
+                    <Link
+                      href={`/learn/${s.id}/${c.id}`}
+                      className="whitespace-nowrap rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+                    >
+                      Study materials
+                    </Link>
+                  </span>
                 </li>
               ))}
             </ol>
           </details>
         ))}
       </div>
+      </form>
     </main>
   );
 }
