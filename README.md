@@ -32,7 +32,8 @@ npm run dev                  # http://localhost:3000
 1. **SQL Editor > New query:** paste `supabase/migrations/0001_users_and_approval.sql` and run it.
 2. **Authentication > Sign In / Providers > Email:** keep Email on. Turn **Confirm email** on.
 3. **Authentication > URL Configuration:** set Site URL to `https://www.chitturividyalayam.com`
-   and add `https://*.vercel.app/**` and `http://localhost:3000/**` to Redirect URLs.
+   and add `https://www.chitturividyalayam.com/**`, `https://chitturividyalayam.com/**`,
+   `https://*.vercel.app/**` and `http://localhost:3000/**` to Redirect URLs.
 4. Out of the box Supabase emails a **login link**, which works: the student taps it on the
    same device. Supabase's built-in sender only sends a few emails an hour, so for real use
    set up your own sender under **Authentication > Emails > SMTP** (for example Resend or
