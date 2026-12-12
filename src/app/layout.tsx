@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Noto_Sans_Telugu } from "next/font/google";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 const notoSans = Noto_Sans({ variable: "--font-noto-sans", subsets: ["latin"] });
 const notoTelugu = Noto_Sans_Telugu({ variable: "--font-noto-telugu", subsets: ["telugu"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: { default: "Chitturi Vidyalayam", template: "%s | Chitturi Vidyalayam" },
   description: "Chitturi Vidyalayam student portal.",
   applicationName: "Chitturi Vidyalayam",

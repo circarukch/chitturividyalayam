@@ -1,6 +1,7 @@
 import "server-only";
 import { aiProblem, aiProblemForAdmin } from "@/lib/ai/errors";
 import { escapeHtml, sendEmail } from "@/lib/email";
+import { SITE_URL } from "@/lib/site";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 
 /**
@@ -77,7 +78,7 @@ export async function reportClaudeError(err: unknown) {
 
 async function emailAdmins(service: Service, message: string) {
   const { data } = await createServiceClient().from("profiles").select("email").eq("role", "admin").returns<{ email: string }[]>();
-  const site = process.env.NEXT_PUBLIC_SITE_URL || "https://chitturividyalayam.vercel.app";
+  const site = SITE_URL;
   const subject = `AI tutors need attention: ${SERVICE_NAME[service]}`;
   const text = `Students could not use the AI tutors just now because of a problem with ${SERVICE_NAME[service]}.\n\n${message}\n\nOpen the Tutors tab to check: ${site}/admin/tutors\n\nYou'll get at most one of these emails every 6 hours.`;
   const html = `<p>Students could not use the AI tutors just now because of a problem with <strong>${escapeHtml(SERVICE_NAME[service])}</strong>.</p><p>${escapeHtml(message)}</p><p><a href="${site}/admin/tutors">Open the Tutors tab</a> and press <strong>Check the tutors now</strong> after fixing it.</p><p style="color:#666">You'll get at most one of these emails every 6 hours.</p>`;

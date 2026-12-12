@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { escapeHtml, isEmailConfigured, sendEmail } from "@/lib/email";
+import { siteUrl } from "@/lib/site";
 import { findLoginTarget } from "@/lib/login-email";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/supabase/server";
@@ -64,11 +64,6 @@ export async function addStaff(_prev: AddStaffState, fd: FormData): Promise<AddS
     done: `${name} was added as ${ROLE_LABELS[role]}.${emailed ? " We emailed them how to log in." : " Please tell them to log in on the website with this email."}`,
     sentAt: Date.now(),
   };
-}
-
-async function siteUrl() {
-  const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
 }
 
 function welcomeEmail(name: string, role: StaffRole, site: string) {

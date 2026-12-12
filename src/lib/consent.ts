@@ -1,8 +1,8 @@
 import "server-only";
-import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { escapeHtml, isEmailConfigured, sendEmail } from "@/lib/email";
+import { siteUrl } from "@/lib/site";
 
 /** Change this when the consent wording changes, so each record says which wording was agreed to. */
 export const CONSENT_VERSION = "2026-12-11.2";
@@ -43,12 +43,9 @@ export async function latestConsents(studentIds: string[]): Promise<Map<string, 
 
 export const hasConsent = (c?: Consent | null) => Boolean(c && !c.withdrawn_at);
 
-/** The full link a parent opens, on whichever address the site is being used from. */
+/** The full link a parent opens, always on the school's public address. */
 export async function consentUrl(token: string) {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "www.chitturividyalayam.com";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}/consent/${token}`;
+  return `${await siteUrl()}/consent/${token}`;
 }
 
 /** Sending again is allowed after this long, and only this many times in all (admins have no limit). */
