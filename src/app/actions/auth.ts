@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAuthConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
+import { TERMS_VERSION } from "@/lib/terms";
 
 export type AuthState = {
   step: "email" | "code";
@@ -12,18 +14,41 @@ export type AuthState = {
   error?: string;
   /** Changes on every code sent, so the code form starts fresh each time. */
   sentAt?: number;
+  /** Set when someone pressed Sign up with an email that already has an account. */
+  notice?: string;
 };
 
 export type VerifyState = { error?: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** True when this email already finished signing up once (confirmed its first code). */
+async function alreadySignedUp(email: string): Promise<boolean> {
+  if (!isServiceConfigured) return false;
+  try {
+    const admin = createServiceClient();
+    const { data } = await admin.from("profiles").select("id").eq("email", email).maybeSingle<{ id: string }>();
+    if (!data) return false;
+    const { data: user } = await admin.auth.admin.getUserById(data.id);
+    return Boolean(user.user?.email_confirmed_at);
+  } catch {
+    return false;
+  }
+}
+
 /** Step 1: email a one-time code. Sign up creates the account; log in only works for existing ones. */
 export async function sendCode(prev: AuthState, formData: FormData): Promise<AuthState> {
-  const mode = formData.get("mode") === "login" ? "login" : "signup";
+  let mode: AuthState["mode"] = formData.get("mode") === "login" ? "login" : "signup";
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!EMAIL.test(email)) return { step: "email", mode, email, error: "Please enter a valid email address." };
   if (!isAuthConfigured) return { step: "email", mode, email, error: "Sign-in isn't switched on yet." };
+
+  // Sign up with an email that already has an account: treat it as a log in, and say so.
+  let notice: string | undefined;
+  if (mode === "signup" && (await alreadySignedUp(email))) {
+    mode = "login";
+    notice = "You already have an account with this email, so we sent you a code to log in instead.";
+  }
 
   const supabase = await createClient();
   const h = await headers();
@@ -47,7 +72,7 @@ export async function sendCode(prev: AuthState, formData: FormData): Promise<Aut
     }
     return { step: "email", mode, email, error: "We couldn't send the code. Please try again." };
   }
-  return { step: "code", mode, email, sentAt: Date.now() };
+  return { step: "code", mode, email, notice, sentAt: Date.now() };
 }
 
 /** Step 2: check the code from the email and sign in. */
@@ -55,10 +80,18 @@ export async function verifyCode(_prev: VerifyState, formData: FormData): Promis
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const token = String(formData.get("code") ?? "").replace(/\s/g, "");
   if (!/^\d{6,8}$/.test(token)) return { error: "Enter the code from your email." };
+  const signingUp = formData.get("mode") === "signup";
+  if (signingUp && formData.get("terms") !== "yes") {
+    return { error: "Please tick the box to agree to the Terms and Conditions." };
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
   if (error) return { error: "That code is wrong or has expired. Check the email or send a new code." };
+  if (signingUp) {
+    // Kept on the account itself, so no database change is needed.
+    await supabase.auth.updateUser({ data: { terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION } });
+  }
   redirect("/");
 }
 

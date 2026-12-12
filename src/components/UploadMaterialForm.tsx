@@ -144,8 +144,8 @@ export function UploadMaterialForm({
             <div className="mb-4 grid grid-cols-2 gap-2 sm:max-w-md" role="radiogroup" aria-label="New or existing chapter">
               {(
                 [
-                  ["new", "➕ New chapter"],
-                  ["existing", `📂 Existing chapter${chapters.length ? ` (${chapters.length})` : ""}`],
+                  ["new", "New chapter"],
+                  ["existing", `Existing chapter${chapters.length ? ` (${chapters.length})` : ""}`],
                 ] as const
               ).map(([m, label]) => {
                 const on = m === "new" ? isNew : !isNew;

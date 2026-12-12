@@ -114,7 +114,7 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
         href="/pending?edit"
         className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-orange-50 font-semibold text-accent-dark ring-1 ring-orange-200 hover:bg-orange-100"
       >
-        <span aria-hidden>✏️</span> Edit my details
+        Edit my details
       </Link>
       <p className="mt-4 break-all text-sm text-slate-500">{profile.email}</p>
       <LogoutButton className="mt-4" />

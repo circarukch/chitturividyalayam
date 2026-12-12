@@ -39,7 +39,7 @@ export function PlayButton({ src, label, className = "" }: { src: string; label:
       onClick={toggle}
       className={`rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-brand hover:text-brand ${className}`}
     >
-      {state === "playing" ? "⏸ Stop" : state === "loading" ? "⏳ Getting ready…" : state === "error" ? "⚠️ Voice not available" : `🔊 ${label}`}
+      {state === "playing" ? "Stop" : state === "loading" ? "Getting ready…" : state === "error" ? "Voice not available" : label}
     </button>
   );
 }

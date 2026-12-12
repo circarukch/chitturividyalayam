@@ -1,15 +1,45 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-brand: #1e40af;
-  --color-brand-dark: #172f8a;
-  --color-brand-light: #dbeafe;
-  --color-accent: #f97316;
-  --color-accent-dark: #c2410c;
-  /* The three colours of the school logo, top to bottom. */
-  --color-logo-navy: #0b2ea3;
-  --color-logo-sky: #1e96e6;
-  --color-logo-orange: #f36a11;
+  /*
+   * Calm, low-glare palette: soft warm whites instead of pure white, muted blue and orange,
+   * and dark grey text instead of black. Easier on the eyes over long study sessions.
+   */
+  --color-brand: #2f5f8a;
+  --color-brand-dark: #234a6c;
+  --color-brand-light: #e3ebf2;
+  --color-accent: #c26a32;
+  --color-accent-dark: #9a5226;
+  /* The three colours of the school logo, top to bottom, slightly softened for the divider. */
+  --color-logo-navy: #2a4691;
+  --color-logo-sky: #4d93c8;
+  --color-logo-orange: #d0793f;
+
+  /* Softer versions of the Tailwind colours the pages use. */
+  --color-white: #fbfaf7;
+  --color-slate-50: #f3f2ee;
+  --color-slate-100: #ebe9e4;
+  --color-slate-200: #dfdcd5;
+  --color-slate-300: #cbc7be;
+  --color-slate-400: #9c998f;
+  --color-slate-500: #6d6b64;
+  --color-slate-600: #55544f;
+  --color-slate-700: #44443f;
+  --color-slate-800: #343531;
+  --color-slate-900: #2a2c2b;
+  --color-orange-50: #f8efe6;
+  --color-orange-100: #f1e0cf;
+  --color-orange-200: #e5c8ab;
+  --color-orange-600: #c26a32;
+  --color-orange-900: #6e3b1c;
+  --color-blue-50: #e9eff5;
+  --color-blue-100: #dbe5ef;
+  --color-blue-200: #c3d3e3;
+  --color-sky-50: #eaf2f7;
+  --color-sky-200: #c4dbea;
+  --color-red-600: #b44a43;
+  --color-red-700: #9c3f39;
+  --color-green-700: #3f7a52;
   --font-sans: var(--font-noto-sans), var(--font-noto-telugu), system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
 }
@@ -20,8 +50,8 @@ html {
 }
 
 body {
-  background: #f8fafc;
-  color: #0f172a;
+  background: #f1efea;
+  color: #2a2c2b;
   font-family: var(--font-sans);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -76,7 +106,7 @@ body {
   margin: 0.25rem 0;
 }
 .lesson strong {
-  color: #0f172a;
+  color: #2a2c2b;
 }
 .lesson blockquote {
   margin: 1rem 0;
