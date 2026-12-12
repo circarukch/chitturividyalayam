@@ -128,3 +128,19 @@ export async function setStaffAccess(fd: FormData) {
   revalidatePath("/admin/staff");
   back(`${person.full_name ?? person.email} ${on ? "can use the site again" : "can no longer use the site"}.`);
 }
+
+/** Change a staff member's name (an admin may change their own too). It is how the site greets them: "Hi Gagana". */
+export async function renameStaff(fd: FormData) {
+  const me = await getProfile();
+  if (me?.role !== "admin") redirect("/");
+  if (!isServiceConfigured) back("This needs the Supabase secret key in Vercel.");
+  const id = String(fd.get("id") ?? "");
+  const name = String(fd.get("name") ?? "").trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 100) back("Please enter a name of 2 to 100 letters.");
+  const db = createServiceClient();
+  const { data } = await db.from("profiles").select("id, role").eq("id", id).maybeSingle<{ id: string; role: string }>();
+  if (!data || !isStaffRole(data.role)) back("That person wasn't found.");
+  await db.from("profiles").update({ full_name: name }).eq("id", id);
+  revalidatePath("/", "layout");
+  back(`Name saved: ${name}.`);
+}

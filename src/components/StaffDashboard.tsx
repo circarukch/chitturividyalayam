@@ -1,8 +1,9 @@
 import { PreviewBanner } from "./PreviewBanner";
 import { TopBar } from "./TopBar";
-import { createClient, homeFor, requireProfile } from "@/lib/supabase/server";
+import { homeFor, requireProfile } from "@/lib/supabase/server";
 import { ROLE_LABELS } from "@/lib/staff";
 import { viewedFor } from "@/lib/view-as";
+import { greeting } from "@/lib/greeting";
 
 /**
  * The Principal's and Teachers' dashboards. Their tools come later (the owner will decide what each role can do),
@@ -13,30 +14,22 @@ export async function StaffDashboard({ role }: { role: "principal" | "teacher" }
   const { preview, person } = await viewedFor(role, me);
   const label = ROLE_LABELS[role];
 
-  let name: string | null = null;
-  let off = false;
-  if (preview) {
-    name = person?.name ?? null;
-    off = Boolean(person && person.status !== "approved");
-  } else {
-    const supabase = await createClient();
-    const { data } = await supabase.from("profiles").select("full_name").eq("id", me.id).maybeSingle<{ full_name: string | null }>();
-    name = data?.full_name ?? null;
-    off = me.status !== "approved";
-  }
+  const name = preview ? (person?.name ?? null) : (me.name ?? null);
+  const off = preview ? Boolean(person && person.status !== "approved") : me.status !== "approved";
 
   return (
     <div className="min-h-dvh bg-slate-50">
       {preview && <PreviewBanner what={`${label} dashboard`} who={name ?? person?.email} />}
       <TopBar
         email={preview ? (person?.email ?? "") : me.email}
+        name={name}
         label={label}
         home={preview ? `/${role}` : homeFor(me)}
         belowBanner={preview}
       />
       <main className="mx-auto max-w-5xl px-4 py-8">
         <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">{label} dashboard</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Welcome{name ? `, ${name}` : ""}</h1>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{greeting(name)}</h1>
         {off ? (
           <p role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800">
             Your access to the site is switched off at the moment. Please contact the school admin.

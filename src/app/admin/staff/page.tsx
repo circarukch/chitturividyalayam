@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AddStaffForm } from "@/components/AddStaffForm";
 import { Notice } from "@/components/admin-ui";
 import { SubmitButton } from "@/components/SubmitButton";
-import { changeRole, setStaffAccess } from "@/app/actions/staff";
+import { changeRole, renameStaff, setStaffAccess } from "@/app/actions/staff";
 import { ROLE_LABELS, STAFF_ROLES, type StaffRole } from "@/lib/staff";
 import { createClient, requireProfile, type Status } from "@/lib/supabase/server";
 
@@ -74,6 +74,31 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
                     </span>
                   </div>
                 </div>
+                <form action={renameStaff} className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                  <input type="hidden" name="id" value={s.id} />
+                  <label className="text-sm text-slate-600" htmlFor={`name-${s.id}`}>
+                    {self ? "Your name" : "Name"}
+                  </label>
+                  <input
+                    id={`name-${s.id}`}
+                    name="name"
+                    defaultValue={s.full_name ?? ""}
+                    placeholder={self ? "Add your name" : "Full name"}
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm sm:max-w-64"
+                  />
+                  <SubmitButton
+                    pendingText="Saving…"
+                    className="rounded-full border border-slate-300 px-4 py-1.5 text-sm font-semibold hover:bg-slate-50"
+                  >
+                    Save name
+                  </SubmitButton>
+                  {self && !s.full_name && (
+                    <span className="w-full text-xs text-slate-500">The site greets you by this name, for example &ldquo;Hi Gagana&rdquo;.</span>
+                  )}
+                </form>
                 {!self && (
                   <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
                     <form action={changeRole} className="flex flex-wrap items-center gap-2">

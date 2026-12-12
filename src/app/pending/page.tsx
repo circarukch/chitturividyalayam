@@ -6,6 +6,7 @@ import { StudentDetailsForm } from "@/components/StudentDetailsForm";
 import { ConsentEmailForm } from "@/components/ConsentEmailForm";
 import { hasConsent, latestConsents, relationLabel } from "@/lib/consent";
 import { createClient, requireProfile } from "@/lib/supabase/server";
+import { greeting } from "@/lib/greeting";
 import { DETAIL_COLUMNS, formatMobile, hasDetails, type StudentDetails } from "@/lib/student-details";
 
 export const metadata: Metadata = { title: "Waiting for approval" };
@@ -73,7 +74,8 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
   return (
     <SplitScreen>
       <div aria-hidden className="text-5xl">{rejected ? "🚫" : "⏳"}</div>
-      <h2 className="mt-4 text-2xl font-bold">{rejected ? "Sign-up not approved" : "Waiting for approval"}</h2>
+      <p className="mt-4 text-lg font-semibold text-brand-dark">{greeting(details.student_name ?? profile.name)}</p>
+      <h2 className="mt-1 text-2xl font-bold">{rejected ? "Sign-up not approved" : "Waiting for approval"}</h2>
       <p className="mt-2 text-slate-600">
         {rejected
           ? "Your sign-up wasn't approved. If a detail was wrong, edit it below to send it for approval again, or contact the school."

@@ -10,7 +10,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const me = await requireProfile((p) => p.role === "admin");
   return (
     <div className="min-h-dvh bg-slate-50">
-      <TopBar email={me.email} label="Admin" home="/admin" />
+      <TopBar email={me.email} name={me.name} label="Admin" home="/admin" />
       <AdminNav />
       {children}
     </div>
