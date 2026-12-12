@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { createServerClient } from "@supabase/ssr";
 import { supabaseKey, supabaseUrl } from "./config";
 import { sessionOnly } from "./cookies";
-import { USER_HEADER } from "./user-header";
+import { TERMS_HEADER, USER_HEADER } from "./user-header";
+import { TERMS_VERSION } from "@/lib/terms";
 
 export type Role = "admin" | "student" | "principal" | "teacher";
 export type Status = "pending" | "approved" | "rejected";
@@ -60,10 +61,23 @@ export function homeFor(profile: Profile) {
   return profile.status === "approved" ? "/home" : "/pending";
 }
 
-/** Sends users who don't belong on a page to the right place. */
+/** True when the signed-in user has agreed to the current Terms and Conditions. */
+export const hasAgreedToTerms = cache(async (): Promise<boolean> => {
+  const h = await headers();
+  if (h.get(USER_HEADER)) return h.get(TERMS_HEADER) === TERMS_VERSION;
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return (data?.claims?.user_metadata as { terms_version?: unknown } | undefined)?.terms_version === TERMS_VERSION;
+});
+
+/**
+ * Sends users who don't belong on a page to the right place. Anyone who hasn't agreed to the
+ * current Terms and Conditions (for example accounts made before the tick box) is asked once first.
+ */
 export async function requireProfile(allowed: (p: Profile) => boolean): Promise<Profile> {
   const profile = await getProfile();
   if (!profile) redirect("/");
+  if (!(await hasAgreedToTerms())) redirect("/agree");
   if (!allowed(profile)) redirect(homeFor(profile));
   return profile;
 }

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { isAuthConfigured, supabaseKey, supabaseUrl } from "@/lib/supabase/config";
 import { sessionOnly } from "@/lib/supabase/cookies";
-import { USER_HEADER } from "@/lib/supabase/user-header";
+import { TERMS_HEADER, USER_HEADER } from "@/lib/supabase/user-header";
 
 /**
  * Keeps the login session fresh and checks it once per request. Pages read the checked user id
@@ -28,9 +28,12 @@ export async function proxy(request: NextRequest) {
   });
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
+  const terms = (data?.claims?.user_metadata as { terms_version?: unknown } | undefined)?.terms_version;
 
   const response = NextResponse.next({
-    request: { headers: withUser(request.headers, typeof userId === "string" ? userId : undefined) },
+    request: {
+      headers: withUser(request.headers, typeof userId === "string" ? userId : undefined, typeof terms === "string" ? terms : ""),
+    },
   });
   for (const { name, value, options } of toSet) response.cookies.set(name, value, sessionOnly(options));
   for (const [key, value] of Object.entries(extraHeaders)) response.headers.set(key, value);
@@ -38,10 +41,14 @@ export async function proxy(request: NextRequest) {
 }
 
 /** The request headers the page sees. A user id sent by the browser itself is always dropped. */
-function withUser(headers: Headers, userId?: string) {
+function withUser(headers: Headers, userId?: string, terms = "") {
   const out = new Headers(headers);
   out.delete(USER_HEADER);
-  if (userId) out.set(USER_HEADER, userId);
+  out.delete(TERMS_HEADER);
+  if (userId) {
+    out.set(USER_HEADER, userId);
+    out.set(TERMS_HEADER, terms);
+  }
   return out;
 }
 
