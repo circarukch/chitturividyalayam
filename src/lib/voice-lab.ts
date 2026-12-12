@@ -4,17 +4,12 @@
  */
 import type { Lang } from "@/lib/tutors";
 
-export type LabSetting = "today" | "steady" | "v4";
+export type LabSetting = "steady" | "v4";
 
 export const LAB_SETTINGS: { id: LabSetting; title: string; about: string }[] = [
   {
-    id: "today",
-    title: "How the tutors sound today",
-    about: "Bulbul v3, Sarvam's default variation, a little faster, and the passage sent exactly as written.",
-  },
-  {
     id: "steady",
-    title: "New steady setting (in this update)",
+    title: "Kavitha and Tarun (what students hear now)",
     about: "Same voices, held steady from start to finish, a calmer teaching speed, and Sanskrit or Hindi words turned into the voice's own script.",
   },
   {
@@ -26,7 +21,6 @@ export const LAB_SETTINGS: { id: LabSetting; title: string; about: string }[] = 
 
 /** Voices to try for each setting and language. v4 voices are made for one language and one style each. */
 export const LAB_VOICES: Record<LabSetting, Record<Lang, string[]>> = {
-  today: { en: ["kavitha", "tarun"], te: ["kavitha", "tarun"], hi: ["kavitha", "tarun"] },
   steady: { en: ["kavitha", "tarun"], te: ["kavitha", "tarun"], hi: ["kavitha", "tarun"] },
   v4: {
     en: ["aparna_en_edtech", "kalpit_en_edtech", "shubh_en_narration_gentle"],
