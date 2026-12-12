@@ -1,7 +1,7 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import { deleteTutor, saveTutor, switchOnAllTutors } from "@/app/actions/tutors";
-import { PrepareLessonsPicker, type PrepareGrade } from "@/components/PrepareLessonsPicker";
+import { PrepareLessonsPicker, type PrepareChapter, type PrepareGrade } from "@/components/PrepareLessonsPicker";
 import { chapterNumberLabel } from "@/lib/chapter-label";
 import { TutorCheck } from "@/components/TutorCheck";
 import { collectPrepared, lessonId, type PreparingStatus } from "@/lib/ai/prepare";
@@ -12,6 +12,7 @@ import { createClient, requireProfile } from "@/lib/supabase/server";
 import { setup } from "@/lib/tutor-server";
 import { getCurriculum, gradeLabel } from "@/lib/curriculum";
 import { LESSON_TAG } from "@/lib/ai/client";
+import { voiceStatus } from "@/lib/voice-status";
 import { LessonPreviewPicker, type PickerGrade } from "@/components/LessonPreviewPicker";
 import { DAILY_QUESTIONS, LANG_NAME_EN, LANGS, TUTOR_COLUMNS, VOICES, voiceLabel, type Lang, type Tutor } from "@/lib/tutors";
 
@@ -57,6 +58,11 @@ function LessonsSection({
         A lesson is written once for each chapter and language, then saved for every student. A chapter that is <strong>Ready</strong>{" "}
         opens straight away. If it is <strong>Not prepared</strong>, the first student to open it waits a minute or two while it is written.
         Tick chapters below to prepare them ahead, at half Anthropic&apos;s normal price.
+      </p>
+      <p className="mt-2 text-sm text-slate-600">
+        Under each ready lesson you can see how much of it is recorded in each tutor&apos;s voice. A lesson is spoken in parts, and each
+        part is recorded the first time any student plays it, then saved for everyone. <strong>Voice ready</strong> means every part is
+        recorded and plays straight away.
       </p>
 
       <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
@@ -200,7 +206,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
   const supabase = await createClient();
   const since = daysAgo(30);
   const aiOn = setup.ai && setup.storage;
-  const [{ data }, { data: qs }, { data: flagged }, curriculum, { data: written }, { data: files }, claudeProblem, voiceProblem, preparing] =
+  const [{ data }, { data: qs }, { data: flagged }, curriculum, { data: written }, { data: files }, { data: bodies }, claudeProblem, voiceProblem, preparing] =
     await Promise.all([
     supabase.from("tutors").select(TUTOR_COLUMNS).order("position").order("name").returns<Tutor[]>(),
     supabase
@@ -220,6 +226,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
     getCurriculum(),
     supabase.from("lessons").select("chapter_id, lang").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang }[]>(),
     supabase.from("materials").select("chapter_id").returns<{ chapter_id: string | null }[]>(),
+    supabase.from("lessons").select("chapter_id, lang, body").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang; body: string }[]>(),
     readProblem("claude"),
     readProblem("voice"),
     aiOn
@@ -258,6 +265,28 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
   const failedFor = (chapterId: string) => LANGS.filter((l) => failedIds.has(lessonId(chapterId, l)));
   const fileCount = new Map<string, number>();
   for (const f of files ?? []) if (f.chapter_id) fileCount.set(f.chapter_id, (fileCount.get(f.chapter_id) ?? 0) + 1);
+  // How much of each ready lesson is already recorded, in the voice of each tutor students can pick.
+  const activeTutors = (data ?? []).filter((t) => t.active);
+  const voices = [...new Set(activeTutors.map((t) => t.voice))];
+  const recordings =
+    setup.voice && setup.storage
+      ? await voiceStatus((bodies ?? []).filter((b) => chapterIds.has(b.chapter_id)), voices).catch((err) => {
+          console.error("checking recordings failed", err);
+          return new Map();
+        })
+      : new Map();
+  const tutorNames = (voice: string) => activeTutors.filter((t) => t.voice === voice).map((t) => t.name).join(" and ");
+  const voicesFor = (chapterId: string) =>
+    Object.fromEntries(
+      LANGS.map((l) => [
+        l,
+        (recordings.get(lessonId(chapterId, l)) ?? []).map((v: { voice: string; recorded: number; parts: number }) => ({
+          name: tutorNames(v.voice),
+          recorded: v.recorded,
+          parts: v.parts,
+        })),
+      ]),
+    ) as PrepareChapter["voices"];
   const prepareGrades: PrepareGrade[] = curriculum
     .map((g) => ({
       id: g.id,
@@ -275,6 +304,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
             ready: ready.get(c.id) ?? [],
             queued: queuedFor(c.id),
             failed: failedFor(c.id),
+            voices: voicesFor(c.id),
           })),
         })),
     }))
