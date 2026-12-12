@@ -7,7 +7,7 @@ import { useSpeech, type StartAt } from "./useSpeech";
 import { Spinner } from "./PageLoading";
 import { endsWithThink, fingerprint, pieceText, speechPieces } from "@/lib/speech";
 import { clock, locate, pieceLengths, pieceSentences, type Sentence } from "@/lib/lesson-timing";
-import { isLang, LANG_CODE, LANG_LABEL, LANGS, tutorName, type Lang } from "@/lib/tutors";
+import { isLang, LANG_CODE, LANG_LABEL, LANGS, lessonGreeting, tutorName, type Lang } from "@/lib/tutors";
 
 /** Where a student paused a spoken lesson, as saved on the server. */
 export type SavedProgress = { fp: string; part: number; seconds: number; durations: number[]; finished: boolean; at: string };
@@ -128,7 +128,10 @@ export function TutorLesson({
   initialLang,
   preview,
   progress = {},
+  studentName,
 }: {
+  /** The signed-in student's name, for the tutor's hello. */
+  studentName?: string | null;
   /** Where this student paused this tutor's lesson before, per language. */
   progress?: Partial<Record<Lang, SavedProgress>>;
   backHref: string;
@@ -392,11 +395,23 @@ export function TutorLesson({
     toggle(lessonKey, lessonUrls, part, thinkStops, startAt(part, within) ?? { seconds: 0 });
   }
 
+  /** The tutor says hello once each time the student opens the lesson: by name, or welcome back when carrying on. */
+  const greeted = useRef(false);
+  function hello(back: boolean) {
+    if (greeted.current) return undefined;
+    greeted.current = true;
+    return `/api/tutor/audio?kind=greeting&tutor=${tutor.id}&lang=${lang}${back ? "&back=1" : ""}`;
+  }
+  const [greetingBack, setGreetingBack] = useState(false);
+  const greetingText = lessonGreeting(tutor, lang, studentName, greetingBack);
+
   function mainButton() {
     if (lessonPlaying && speech.thinking) return toggle(lessonKey, lessonUrls, speech.index + 1, thinkStops);
     if (lessonPlaying && !speech.ended) return toggle(lessonKey, lessonUrls, speech.index, thinkStops);
-    if (lessonPlaying || !hasSpot || !spot) return toggle(lessonKey, lessonUrls, 0, thinkStops);
-    toggle(lessonKey, lessonUrls, spot.part, thinkStops, startAt(spot.part, spot.seconds));
+    const back = !lessonPlaying && hasSpot && Boolean(spot);
+    setGreetingBack(back);
+    if (!back || !spot) return toggle(lessonKey, lessonUrls, 0, thinkStops, null, hello(false));
+    toggle(lessonKey, lessonUrls, spot.part, thinkStops, startAt(spot.part, spot.seconds), hello(true));
   }
 
   const mainLabel =
@@ -583,7 +598,10 @@ export function TutorLesson({
                 {!lessonPlaying && hasSpot && (
                   <button
                     type="button"
-                    onClick={() => toggle(lessonKey, lessonUrls, 0, thinkStops)}
+                    onClick={() => {
+                      setGreetingBack(false);
+                      toggle(lessonKey, lessonUrls, 0, thinkStops, null, hello(false));
+                    }}
                     className="text-sm font-semibold text-brand underline"
                   >
                     Start from the beginning instead
@@ -603,6 +621,11 @@ export function TutorLesson({
                     <p className="mt-1">{pieceText(pieces[speech.index]).split(/(?=Think:|ఆలోచించండి:|सोचिए:)/).pop()}</p>
                   </div>
                 ) : null}
+                {lessonPlaying && speech.intro && (
+                  <p lang={lang} role="status" className="mt-3 rounded-xl bg-brand-light/60 p-3 text-sm font-medium text-brand-dark sm:text-base">
+                    {greetingText}
+                  </p>
+                )}
                 {!(lessonPlaying && speech.thinking) && <FollowAlong sentences={sentences} activeId={activeId} lang={lang} onPick={(x) => playFrom((timing.starts[x.part] ?? 0) + x.start * (timing.lengths[x.part] ?? 0))} />}
                 {speech.error && speech.key === lessonKey && <p className="mt-2 text-sm text-red-700">{speech.error}</p>}
               </div>
