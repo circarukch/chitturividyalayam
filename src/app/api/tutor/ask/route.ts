@@ -5,6 +5,7 @@ import { chapterMaterials } from "@/lib/material-text";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { chapterInfo, getTutor, json, learner, savedLesson, tutorReady } from "@/lib/tutor-server";
 import { DAILY_QUESTIONS, isLang } from "@/lib/tutors";
+import { payer, type UsageContext } from "@/lib/usage/log";
 
 export const maxDuration = 120;
 
@@ -35,7 +36,15 @@ export async function POST(request: Request) {
 
   // Students are children: screen the question first. Unsafe or worrying questions get a fixed,
   // safe reply (never a generated one), and admins see them flagged on the Tutors tab.
-  const flag = await checkQuestion(question);
+  const usage = (activity: UsageContext["activity"]): UsageContext => ({
+    activity,
+    paidFor: payer(me),
+    userId: me.id,
+    chapterId,
+    lang,
+    tutorId: tutor.id,
+  });
+  const flag = await checkQuestion(question, usage("question_check"));
   const fixed = flag === "unsafe" || flag === "distress" ? safeReply(flag, lang) : null;
 
   const { data: row, error } = await db
@@ -53,7 +62,7 @@ export async function POST(request: Request) {
     });
   }
 
-  const materials = await chapterMaterials(chapterId);
+  const materials = await chapterMaterials(chapterId, { ...usage("material_read"), paidFor: "admin" });
   const stream = streamAnswer({ grade: info.grade, subject: info.subject, chapter: info.chapter, materials }, lang, tutor, lesson, question);
   return streamToResponse(
     stream,
@@ -62,5 +71,6 @@ export async function POST(request: Request) {
       if (e) console.error("saving answer failed", e);
     },
     { "X-Question-Id": row.id },
+    usage("question"),
   );
 }

@@ -7,6 +7,7 @@ import { isLang, type Lang } from "@/lib/tutors";
 import { getClient, LESSON_TAG } from "./client";
 import { aiProblemForAdmin } from "./errors";
 import { lessonRequest } from "./tutor";
+import { logClaude } from "@/lib/usage/log";
 
 /**
  * Preparing lessons ahead: an admin sends every missing lesson to Anthropic's Message Batches service,
@@ -42,7 +43,7 @@ export async function startPreparing(items: { chapterId: string; lang: Lang }[],
   const built = await eachLimited(items, 4, async ({ chapterId, lang }) => {
     const info = await chapterInfo(chapterId);
     if (!info) return null;
-    const materials = await chapterMaterials(chapterId);
+    const materials = await chapterMaterials(chapterId, { activity: "material_read", paidFor: "admin", chapterId });
     return {
       custom_id: lessonId(chapterId, lang),
       params: lessonRequest({ grade: info.grade, subject: info.subject, chapter: info.chapter, materials }, lang),
@@ -101,6 +102,8 @@ export async function collectPrepared(): Promise<PreparingStatus> {
       for await (const r of await client.messages.batches.results(record.id)) {
         const where = parseId(r.custom_id);
         const message = r.result.type === "succeeded" ? r.result.message : null;
+        if (message && where)
+          await logClaude(message, { activity: "lesson_batch", paidFor: "admin", chapterId: where.chapterId, lang: where.lang }, { batch: true, ref: `${record.id}/${r.custom_id}` });
         const body = message?.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
         if (!where || !message || message.stop_reason === "refusal" || !body || record.tag !== LESSON_TAG) {
           failed++;

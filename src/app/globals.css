@@ -3,6 +3,8 @@
 @theme inline {
   /* Every colour comes from a variable below, so the light and dark themes can swap them. */
   --color-brand: var(--c-brand);
+  --color-chart-admin: var(--c-chart-admin);
+  --color-chart-student: var(--c-chart-student);
   --color-brand-dark: var(--c-brand-dark);
   --color-brand-light: var(--c-brand-light);
   --color-accent: var(--c-accent);
@@ -62,6 +64,9 @@
 :root {
   color-scheme: light;
   --c-brand: #2f5f8a;
+  /* Chart colours (usage report), checked for colour-blind readers against each theme's background. */
+  --c-chart-admin: #2563a8;
+  --c-chart-student: #c9631f;
   --c-brand-dark: #234a6c;
   --c-brand-light: #e3ebf2;
   --c-accent: #c26a32;
@@ -115,6 +120,8 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --c-brand: #7fa8cf;
+  --c-chart-admin: #4f8fd6;
+  --c-chart-student: #d97c3a;
   --c-brand-dark: #a9c6e2;
   --c-brand-light: #26384a;
   --c-accent: #d9935f;
@@ -169,6 +176,8 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --c-brand: #7fa8cf;
+    --c-chart-admin: #4f8fd6;
+    --c-chart-student: #d97c3a;
     --c-brand-dark: #a9c6e2;
     --c-brand-light: #26384a;
     --c-accent: #d9935f;

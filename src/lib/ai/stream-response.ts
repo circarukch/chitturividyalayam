@@ -1,6 +1,7 @@
 import "server-only";
 import type { BetaMessageStream } from "@anthropic-ai/sdk/lib/BetaMessageStream";
 import { reportClaudeError } from "@/lib/tutor-status";
+import { logClaude, type UsageContext } from "@/lib/usage/log";
 import { aiProblem } from "./errors";
 
 /**
@@ -12,12 +13,13 @@ export const errorMark = (code: string) => `\n\n[[error:${code}]]`;
 
 /**
  * Sends Claude's text to the browser as it is written, then calls `onDone` with the whole text
- * (even if the student closed the page), so it can be saved.
+ * (even if the student closed the page), so it can be saved. With `usage`, the call's cost is logged.
  */
 export function streamToResponse(
   stream: BetaMessageStream,
   onDone: (text: string) => Promise<void>,
   headers: Record<string, string> = {},
+  usage?: UsageContext,
 ) {
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
@@ -35,6 +37,7 @@ export function streamToResponse(
       stream
         .finalMessage()
         .then(async (message) => {
+          if (usage) await logClaude(message, usage);
           const text = message.content
             .map((b) => (b.type === "text" ? b.text : ""))
             .join("")

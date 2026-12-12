@@ -5,6 +5,7 @@ import { chapterMaterials } from "@/lib/material-text";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { chapterInfo, json, learner, savedLesson, tutorReady } from "@/lib/tutor-server";
 import { isLang } from "@/lib/tutors";
+import { payer } from "@/lib/usage/log";
 
 // Writing a long lesson the first time can take a few minutes.
 export const maxDuration = 300;
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   if (saved) return new Response(saved, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Lesson": "saved" } });
   if (!tutorReady) return json({ error: "not-configured" }, 503);
 
-  const materials = await chapterMaterials(chapterId);
+  const materials = await chapterMaterials(chapterId, { activity: "material_read", paidFor: "admin", userId: me.id, chapterId });
   const stream = streamLesson({ grade: info.grade, subject: info.subject, chapter: info.chapter, materials }, lang);
   let finish = () => {};
   writing.set(key, new Promise<void>((r) => (finish = r)));
@@ -46,5 +47,6 @@ export async function POST(request: Request) {
       if (error) console.error("saving lesson failed", error);
     },
     { "X-Lesson": "new", "X-Materials": String(materials.length) },
+    { activity: "lesson", paidFor: payer(me), userId: me.id, chapterId, lang },
   );
 }
