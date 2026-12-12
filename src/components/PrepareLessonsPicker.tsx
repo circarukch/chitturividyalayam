@@ -17,6 +17,8 @@ export type PrepareChapter = {
   queued: Lang[];
   /** Languages the last batch couldn't write. */
   failed: Lang[];
+  /** For each language with a ready lesson: how much of it is recorded, in each tutor's voice. */
+  voices: Record<Lang, { name: string; recorded: number; parts: number }[]>;
 };
 export type PrepareGrade = { id: string; label: string; subjects: { id: string; name: string; chapters: PrepareChapter[] }[] };
 
@@ -147,7 +149,7 @@ export function PrepareLessonsPicker({ grades, canRun }: { grades: PrepareGrade[
                     <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                       <th className="px-3 py-2 font-semibold">Chapter</th>
                       {LANGS.map((l) => (
-                        <th key={l} className="px-2 py-2 font-semibold sm:w-36">
+                        <th key={l} className="px-2 py-2 font-semibold sm:w-44">
                           {LANG_NAME_EN[l]}
                         </th>
                       ))}
@@ -184,6 +186,20 @@ export function PrepareLessonsPicker({ grades, canRun }: { grades: PrepareGrade[
                                 <span className="sm:hidden">{LANG_NAME_EN[l]}: </span>
                                 {p.text}
                               </span>
+                              {stateOf(c, l) === "ready" &&
+                                c.voices[l]?.map((v) => (
+                                  <span
+                                    key={v.name}
+                                    className={`mt-1 block text-xs ${v.parts && v.recorded >= v.parts ? "text-green-800" : "text-slate-500"}`}
+                                  >
+                                    {v.name}:{" "}
+                                    {v.parts && v.recorded >= v.parts
+                                      ? "voice ready"
+                                      : v.recorded
+                                        ? `voice ${v.recorded} of ${v.parts} parts`
+                                        : "no voice yet"}
+                                  </span>
+                                ))}
                             </td>
                           );
                         })}
