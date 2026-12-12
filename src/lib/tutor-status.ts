@@ -86,7 +86,7 @@ async function emailAdmins(service: Service, message: string) {
 
 /** Lessons sent to Anthropic in one batch, to be written ahead of time at half price. */
 export type LessonBatch = { id: string; tag: string; created_at: string; count: number; by: string; items?: string[] };
-export type BatchSummary = { finished_at: string; saved: number; failed: number; problem?: string };
+export type BatchSummary = { finished_at: string; saved: number; failed: number; problem?: string; failed_items?: string[] };
 type BatchNotes = { pending: LessonBatch[]; last?: BatchSummary };
 
 export const readBatches = async (): Promise<BatchNotes> => (await readJson<BatchNotes>("batches.json")) ?? { pending: [] };
