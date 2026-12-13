@@ -5,7 +5,7 @@ import { SYSTEM_PROMPT } from "./tutor";
 import { BREAK_AFTER } from "@/lib/lesson-breaks";
 
 /**
- * The Tutor planning tab: an admin and the AI tutor talk about HOW the tutor teaches a chapter, a subject
+ * The Tutor Protocol tab: an admin and the AI tutor talk about HOW the tutor teaches a chapter, a subject
  * or every lesson, and agree a teaching plan. The tutor keeps its own system prompt (with every child-safety
  * rule), so it explains and defends the same teaching approach it uses with students.
  */
@@ -18,7 +18,7 @@ function planningBrief(scope: string, context: string) {
   return `${context}
 
 ---
-This conversation is NOT with a student. You are talking with an administrator of Chitturi Vidyalayam, an adult who runs the school, on the school's private Tutor planning page. Together you are planning HOW you teach ${scope}. Whatever you both agree is saved as a teaching plan, and you will follow it every time you write a lesson for it, in English, Telugu and Hindi.
+This conversation is NOT with a student. You are talking with an administrator of Chitturi Vidyalayam, an adult who runs the school, on the school's private Tutor Protocol page. Together you are planning HOW you teach ${scope}. Whatever you both agree is saved as a teaching plan, and you will follow it every time you write a lesson for it, in English, Telugu and Hindi.
 
 How to take part:
 - When asked how you plan to teach, explain your plan honestly and concretely: how you would break the chapter or unit into topics (each topic is one ## section of your lesson), in what order and why, the everyday examples and analogies you would use, where you ask "Think" questions, and the usual mistakes you would point out.

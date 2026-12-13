@@ -55,7 +55,7 @@ export type ChapterContext = {
   subject: Subject;
   chapter: Chapter;
   materials: { title: string; text: string }[];
-  /** Teaching plans the school agreed with the tutor on the Tutor planning tab (lessons only). */
+  /** Teaching plans the school agreed with the tutor on the Tutor Protocol tab (lessons only). */
   plans?: { label: string; text: string }[];
 };
 

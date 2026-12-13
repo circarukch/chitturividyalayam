@@ -8,7 +8,7 @@ const LINKS = [
   { href: "/admin/staff", label: "Staff & Roles" },
   { href: "/admin/curriculum", label: "Subjects & Chapters" },
   { href: "/admin/tutors", label: "Tutors" },
-  { href: "/admin/planning", label: "Tutor planning" },
+  { href: "/admin/protocol", label: "Tutor Protocol" },
   { href: "/admin/usage", label: "Usage & costs" },
   { href: "/admin/view-as", label: "View as" },
 ] as const;

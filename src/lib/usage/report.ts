@@ -16,7 +16,7 @@ export const ACTIVITY_LABEL: Record<Activity, string> = {
   voice_intro: "Recording tutors' hello",
   voice_greeting: "Recording greetings by name",
   voice_sample: "Trying voices",
-  planning: "Planning lessons with the tutor",
+  planning: "Tutor Protocol: agreeing how lessons are taught",
   voice_break: "Recording tutors announcing breaks",
 };
 

@@ -6,7 +6,7 @@ import { createClient, getProfile } from "@/lib/supabase/server";
 import { parseTarget, targetKey, targetLinks } from "@/lib/teaching-plans";
 
 const page = (key: string, msg?: string) =>
-  `/admin/planning?target=${encodeURIComponent(key)}${msg ? `&msg=${encodeURIComponent(msg)}` : ""}`;
+  `/admin/protocol?target=${encodeURIComponent(key)}${msg ? `&msg=${encodeURIComponent(msg)}` : ""}`;
 
 async function adminOnly() {
   const me = await getProfile();
@@ -18,7 +18,7 @@ async function adminOnly() {
 export async function savePlan(fd: FormData) {
   const me = await adminOnly();
   const target = parseTarget(fd.get("target"));
-  if (!target) redirect("/admin/planning");
+  if (!target) redirect("/admin/protocol");
   const key = targetKey(target);
   const plan = String(fd.get("plan") ?? "").replace(/\r\n/g, "\n").trim().slice(0, 20000);
   const supabase = await createClient();
@@ -26,7 +26,7 @@ export async function savePlan(fd: FormData) {
     .from("teaching_plans")
     .upsert({ target: key, ...targetLinks(target), plan, updated_by: me.id, updated_at: new Date().toISOString() });
   if (error) console.error("savePlan failed", error.message);
-  revalidatePath("/admin/planning");
+  revalidatePath("/admin/protocol");
   redirect(
     page(
       key,
@@ -43,11 +43,11 @@ export async function savePlan(fd: FormData) {
 export async function clearDiscussion(fd: FormData) {
   await adminOnly();
   const target = parseTarget(fd.get("target"));
-  if (!target) redirect("/admin/planning");
+  if (!target) redirect("/admin/protocol");
   const key = targetKey(target);
   const supabase = await createClient();
   const { error } = await supabase.from("planning_messages").delete().eq("target", key);
   if (error) console.error("clearDiscussion failed", error.message);
-  revalidatePath("/admin/planning");
+  revalidatePath("/admin/protocol");
   redirect(page(key, error ? "Couldn't clear the discussion." : "Discussion cleared. The saved plan is unchanged."));
 }

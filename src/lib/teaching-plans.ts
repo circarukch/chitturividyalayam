@@ -2,7 +2,7 @@ import "server-only";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 
 /**
- * Teaching plans agreed between an admin and the AI tutor on the Tutor planning tab.
+ * Teaching plans agreed between an admin and the AI tutor on the Tutor Protocol tab.
  * One plan for every lesson, one per subject and one per chapter; a lesson follows all that apply.
  */
 export type PlanTarget = { kind: "all" } | { kind: "subject"; id: string } | { kind: "chapter"; id: string };

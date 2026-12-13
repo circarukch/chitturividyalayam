@@ -11,7 +11,7 @@ import type { UsageContext } from "@/lib/usage/log";
 export const maxDuration = 300;
 
 /**
- * The Tutor planning tab (admins only).
+ * The Tutor Protocol tab (admins only).
  *   { target, mode: "chat", message }  saves the admin's message and streams the tutor's reply (then saves it)
  *   { target, mode: "draft", plan }    streams a written-up teaching plan from the discussion (not saved)
  */

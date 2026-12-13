@@ -1,4 +1,4 @@
--- Tutor planning, tutor breaks and lesson notes.
+-- Tutor Protocol, tutor breaks and lesson notes.
 -- Only ADDS things: no existing table, row, lesson or recording is changed or removed.
 -- Run once in Supabase: SQL Editor > New query > paste > Run. Safe to run again.
 
