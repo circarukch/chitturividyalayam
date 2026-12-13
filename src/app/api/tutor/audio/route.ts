@@ -4,8 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { STEADY, speechUrl, voiceProblemForAdmin, type VoiceStyle } from "@/lib/tts";
 import { LAB_PASSAGE, LAB_VOICES, type LabSetting } from "@/lib/voice-lab";
 import { reportProblem } from "@/lib/tutor-status";
-import { getTutor, json, learner, savedLesson, setup } from "@/lib/tutor-server";
-import { ALL_VOICES, isLang, lessonGreeting, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
+import { getTutor, json, learner, savedLessonRow, setup } from "@/lib/tutor-server";
+import { isBreakLength } from "@/lib/lesson-breaks";
+import { ALL_VOICES, breakLine, isLang, lessonGreeting, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
 import { payer, type UsageContext } from "@/lib/usage/log";
 
 export const maxDuration = 60;
@@ -18,6 +19,7 @@ export const maxDuration = 60;
  *   ?kind=answer&id=…&part=0
  *   ?kind=intro&tutor=…&lang=te
  *   ?kind=greeting&tutor=…&lang=te[&back=1]   (hello to the signed-in student by name, before a lesson)
+ *   ?kind=break&tutor=…&lang=te&secs=60   (the tutor announcing a short break between topics)
  *   ?kind=voice&voice=kavitha&lang=en   (admins, to try a voice)
  *   ?kind=lab&setting=steady&voice=kavitha&lang=te   (admins, to compare voice settings)
  */
@@ -43,11 +45,11 @@ export async function GET(request: NextRequest) {
     case "lesson": {
       const chapter = q.get("chapter") ?? "";
       if (!isLang(lang)) break;
-      const [tutor, body] = await Promise.all([getTutor(q.get("tutor") ?? ""), savedLesson(chapter, lang)]);
-      if (!tutor || !body) break;
-      text = pieceSpeech(speechPieces(body)[part] ?? "");
+      const [tutor, saved] = await Promise.all([getTutor(q.get("tutor") ?? ""), savedLessonRow(chapter, lang)]);
+      if (!tutor || !saved) break;
+      text = pieceSpeech(speechPieces(saved.body, saved.units)[part] ?? "");
       voice = tutor.voice;
-      path = `${lessonAudioFolder(chapter, lang, body, voice)}/${part}.mp3`;
+      path = `${lessonAudioFolder(chapter, lang, saved.body, voice, saved.units)}/${part}.mp3`;
       usage = { ...who, activity: "voice_lesson", chapterId: chapter, lang, tutorId: tutor.id };
       break;
     }
@@ -88,6 +90,17 @@ export async function GET(request: NextRequest) {
       usage = { ...who, activity: "voice_greeting", lang: speakLang, tutorId: tutor.id };
       break;
     }
+    case "break": {
+      // The tutor announcing a short break between topics: the same words for everyone.
+      const tutor = await getTutor(q.get("tutor") ?? "");
+      const seconds = Number(q.get("secs"));
+      if (!tutor || !isBreakLength(seconds)) break;
+      text = breakLine(speakLang, seconds);
+      voice = tutor.voice;
+      path = `breaks/${voice}-${VOICE_VERSION}/${speakLang}/${fingerprint(text)}.mp3`;
+      usage = { ...who, activity: "voice_break", lang: speakLang, tutorId: tutor.id };
+      break;
+    }
     case "voice": {
       const v = q.get("voice") ?? "";
       if (me.role !== "admin" || !ALL_VOICES.includes(v)) break;
@@ -115,7 +128,7 @@ export async function GET(request: NextRequest) {
     const url = await speechUrl(path, text, voice, speakLang, usage, style);
     // A lesson part's link stays the same for an hour, so the browser may reuse it. Hellos and samples can change
     // whenever an admin edits a tutor, so the browser must ask again every time and always gets the current wording.
-    const fixed = kind === "lesson" || kind === "answer";
+    const fixed = kind === "lesson" || kind === "answer" || kind === "break";
     return NextResponse.redirect(url, { headers: { "Cache-Control": fixed ? "private, max-age=3000" : "no-store" } });
   } catch (err) {
     console.error("speech failed", err);

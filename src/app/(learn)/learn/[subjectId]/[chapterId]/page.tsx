@@ -31,7 +31,7 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
   const pickedId = typeof tutorParam === "string" ? tutorParam : null;
   const isPreview = me.role === "admin" && previewParam === "1";
   // Everything the page needs, asked for at the same time rather than one after another.
-  const [found, { data }, picked, mine, { data: lessonRows }, jar, { data: progressRows }] = await Promise.all([
+  const [found, { data }, picked, mine, { data: lessonRows }, jar, { data: progressRows }, { data: noteRows }] = await Promise.all([
     getChapter(p.chapterId),
     supabase
       .from("materials")
@@ -43,10 +43,10 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
     myTutor(me),
     supabase
       .from("lessons")
-      .select("lang, body")
+      .select("lang, body, speech_units")
       .eq("chapter_id", p.chapterId)
       .eq("model", LESSON_TAG)
-      .returns<{ lang: Lang; body: string }[]>(),
+      .returns<{ lang: Lang; body: string; speech_units: boolean | null }[]>(),
     cookies(),
     // Where this student paused this tutor's lesson before (none until lesson-progress.sql has been run).
     pickedId && /^[0-9a-f-]{36}$/i.test(pickedId)
@@ -58,6 +58,13 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
           .eq("tutor_id", pickedId)
           .returns<{ lang: Lang; lesson_fp: string; part: number; seconds: number; durations: number[]; finished: boolean; updated_at: string }[]>()
       : { data: null },
+    // The student's own Comments & Suggestions and Doubts for this chapter.
+    supabase
+      .from("lesson_notes")
+      .select("kind, body")
+      .eq("user_id", me.id)
+      .eq("chapter_id", p.chapterId)
+      .returns<{ kind: "comment" | "doubt"; body: string }[]>(),
   ]);
   if (!found || found.subject.id !== p.subjectId) notFound();
   const { subject, chapter } = found;
@@ -67,6 +74,8 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
   const startLang = isLang(langParam) ? langParam : undefined;
   const lastLang = jar.get(LANG_COOKIE)?.value;
   const saved = Object.fromEntries((lessonRows ?? []).map((l) => [l.lang, l.body]));
+  const units = Object.fromEntries((lessonRows ?? []).map((l) => [l.lang, l.speech_units === true]));
+  const notes = Object.fromEntries((noteRows ?? []).map((n) => [n.kind, n.body]));
   const here = `/learn/${subject.id}/${chapter.id}`;
   const progress: Partial<Record<Lang, SavedProgress>> = Object.fromEntries(
     (progressRows ?? []).map((r) => [
@@ -110,6 +119,8 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
             preview={isPreview}
             progress={progress}
             studentName={me.name}
+            units={units}
+            notes={notes}
           />
         )}
         {admin && (lessonRows ?? []).length > 0 && (

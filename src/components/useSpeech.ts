@@ -18,6 +18,8 @@ export type SpeechState = {
   time: number;
   /** Playing a short clip (the tutor's hello) before the list starts. */
   intro: boolean;
+  /** Stopped for a short break the tutor gives after a topic: its length in seconds, or 0. */
+  resting: number;
 };
 
 /** Where to start inside a piece: a number of seconds, or a share of the piece (0 to 1) when its length isn't known yet. */
@@ -34,6 +36,12 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
   const audio = useRef<HTMLAudioElement | null>(null);
   const urls = useRef<string[]>([]);
   const pauses = useRef<boolean[]>([]);
+  /** The break (seconds) the tutor gives after each piece, 0 for none. */
+  const rests = useRef<number[]>([]);
+  /** Makes the link of the tutor's "let's take a break" clip for a break of that many seconds. */
+  const restClip = useRef<((seconds: number) => string | undefined) | null>(null);
+  /** The break clip is playing (the list stays stopped after it). */
+  const inClip = useRef(false);
   const [state, setState] = useState<SpeechState>({
     key: null,
     index: 0,
@@ -45,6 +53,7 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
     error: null,
     time: 0,
     intro: false,
+    resting: 0,
   });
   /** Which list is loaded and which piece is playing, for event handlers. */
   const pos = useRef({ key: null as string | null, index: 0 });
@@ -84,6 +93,7 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
       if (!el || !src) return;
       pos.current.index = index;
       afterIntro.current = null;
+      inClip.current = false;
       pending.current = at && ("seconds" in at ? at.seconds > 0.2 : at.fraction > 0.002) ? at : null;
       // While this piece plays, have the server record the next one, so there's no long gap between them.
       warm(urls.current[index + 1]);
@@ -96,6 +106,7 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
         ended: false,
         error: null,
         intro: false,
+        resting: 0,
         time: at ? ("seconds" in at ? at.seconds : (at.guess ?? 0)) : 0,
       }));
       el.src = src;
@@ -113,11 +124,11 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
     const onWaiting = () => setState((s) => ({ ...s, loading: true }));
     const onPause = () => setState((s) => ({ ...s, playing: false }));
     const onTime = () => {
-      if (pending.current || afterIntro.current) return;
+      if (pending.current || afterIntro.current || inClip.current) return;
       setState((s) => (Math.abs(s.time - el.currentTime) < 0.05 ? s : { ...s, time: el.currentTime }));
     };
     const onMeta = () => {
-      if (afterIntro.current) return;
+      if (afterIntro.current || inClip.current) return;
       if (usable(el.duration)) {
         const url = urls.current[pos.current.index];
         if (url) durationCb.current?.(url, el.duration);
@@ -136,7 +147,26 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
     const onEnded = () => {
       const next = afterIntro.current;
       if (next) return load(next.index, next.at);
+      if (inClip.current) {
+        inClip.current = false;
+        return setState((s) => ({ ...s, playing: false, loading: false }));
+      }
       const { index } = pos.current;
+      const rest = rests.current[index] ?? 0;
+      if (rest > 0 && !pauses.current[index] && index + 1 < urls.current.length) {
+        setState((s) => ({ ...s, playing: false, loading: false, resting: rest }));
+        // The tutor says it's time for a short break. The lesson stays stopped until the student carries on.
+        const clip = restClip.current?.(rest);
+        if (clip) {
+          inClip.current = true;
+          el.src = clip;
+          el.play().catch(() => {
+            inClip.current = false;
+            setState((s) => ({ ...s, playing: false }));
+          });
+        }
+        return;
+      }
       if (pauses.current[index] && index + 1 < urls.current.length)
         setState((s) => ({ ...s, playing: false, loading: false, thinking: true }));
       else if (index + 1 < urls.current.length) load(index + 1);
@@ -146,6 +176,11 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
       // A hello that can't play mustn't hold up the lesson.
       const next = afterIntro.current;
       if (next) return load(next.index, next.at);
+      // Nor can a break announcement: the break goes on silently.
+      if (inClip.current) {
+        inClip.current = false;
+        return setState((s) => ({ ...s, playing: false, loading: false }));
+      }
       setState((s) => ({ ...s, playing: false, loading: false, error: "The voice couldn't play just now. Please try again." }));
     };
     el.addEventListener("playing", onPlaying);
@@ -179,11 +214,21 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
    * With `intro`, that clip plays first.
    */
   const toggle = useCallback(
-    (key: string, list: string[], index = 0, pauseAfter: boolean[] = [], at: StartAt | null = null, intro?: string) => {
+    (
+      key: string,
+      list: string[],
+      index = 0,
+      pauseAfter: boolean[] = [],
+      at: StartAt | null = null,
+      intro?: string,
+      breaks?: { after: number[]; clip: (seconds: number) => string | undefined },
+    ) => {
       const el = audio.current;
       if (!el) return;
       const s = pos.current;
-      if (s.key === key && index === s.index && el.src && !el.ended && !at) {
+      rests.current = breaks?.after ?? [];
+      restClip.current = breaks?.clip ?? null;
+      if (s.key === key && index === s.index && el.src && !el.ended && !at && !inClip.current) {
         if (el.paused) el.play().catch(() => {});
         else el.pause();
         return;
@@ -191,7 +236,8 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
       urls.current = list;
       pauses.current = pauseAfter;
       pos.current = { key, index };
-      setState({ key, index, count: list.length, playing: true, loading: true, thinking: false, ended: false, error: null, time: 0, intro: false });
+      inClip.current = false;
+      setState({ key, index, count: list.length, playing: true, loading: true, thinking: false, ended: false, error: null, time: 0, intro: false, resting: 0 });
       if (!intro) return load(index, at);
       // Have the server record the lesson's first piece while the hello plays.
       warm(list[index]);
@@ -209,17 +255,18 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
     (index: number, at: StartAt) => {
       const el = audio.current;
       if (!el || !pos.current.key || index < 0 || index >= urls.current.length) return;
-      const keepPlaying = !el.paused || el.ended || Boolean(afterIntro.current);
-      if (!afterIntro.current && index === pos.current.index && el.src && el.readyState >= 1 && usable(el.duration)) {
+      const stopped = state.thinking || state.ended || state.resting > 0;
+      const keepPlaying = (!el.paused && !inClip.current) || el.ended || Boolean(afterIntro.current);
+      if (!afterIntro.current && !inClip.current && !state.resting && index === pos.current.index && el.src && el.readyState >= 1 && usable(el.duration)) {
         const t = Math.max(0, Math.min(el.duration - 0.3, "seconds" in at ? at.seconds : at.fraction * el.duration));
         el.currentTime = t;
-        setState((s) => ({ ...s, time: t, thinking: false, ended: false }));
-        if (el.paused && (state.thinking || state.ended)) el.play().catch(() => {});
+        setState((s) => ({ ...s, time: t, thinking: false, ended: false, resting: 0 }));
+        if (el.paused && stopped) el.play().catch(() => {});
         return;
       }
-      load(index, at, keepPlaying || state.thinking || state.ended);
+      load(index, at, keepPlaying || stopped);
     },
-    [load, state.thinking, state.ended],
+    [load, state.thinking, state.ended, state.resting],
   );
 
   const pause = useCallback(() => audio.current?.pause(), []);
@@ -228,7 +275,8 @@ export function useSpeech(rate: number, onDuration?: (url: string, seconds: numb
     audio.current?.pause();
     pos.current = { key: null, index: 0 };
     afterIntro.current = null;
-    setState((s) => ({ ...s, key: null, playing: false, loading: false, thinking: false, ended: false, time: 0, intro: false }));
+    inClip.current = false;
+    setState((s) => ({ ...s, key: null, playing: false, loading: false, thinking: false, ended: false, time: 0, intro: false, resting: 0 }));
   }, []);
 
   return { state, toggle, seek, pause, stop };

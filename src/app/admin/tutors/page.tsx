@@ -229,7 +229,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
     getCurriculum(),
     supabase.from("lessons").select("chapter_id, lang").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang }[]>(),
     supabase.from("materials").select("chapter_id").returns<{ chapter_id: string | null }[]>(),
-    supabase.from("lessons").select("chapter_id, lang, body").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang; body: string }[]>(),
+    supabase.from("lessons").select("chapter_id, lang, body, speech_units").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang; body: string; speech_units: boolean | null }[]>(),
     readProblem("claude"),
     readProblem("voice"),
     aiOn

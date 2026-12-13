@@ -28,14 +28,17 @@ const SYMBOLS: [RegExp, string][] = [
   [/\s>\s/g, " is greater than "],
 ];
 
-function speakable(markdown: string) {
+/** Marks the start of a heading while the text is cleaned up (only with `units`), so a new topic can be found; always removed again. */
+const HEAD = "\u0001";
+
+function speakable(markdown: string, units: boolean): { text: string; heading: boolean }[] {
   let t = markdown
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/^[ \t]*\|?[ \t]*:?-{2,}.*$/gm, "")
     .replace(/\|/g, ", ")
-    .replace(/^#{1,6}[ \t]*(.+)$/gm, "$1.")
+    .replace(/^#{1,6}[ \t]*(.+)$/gm, units ? `\n\n${HEAD}$1.\n\n` : "$1.")
     .replace(/^[ \t]*>[ \t]?/gm, "")
     // List items become sentences, so the voice pauses between them.
     .replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.*?)[ \t]*$/gm, (_, item: string) => `${item}${/[.!?:;।]$/.test(item) ? "" : "."}\n\n`)
@@ -45,8 +48,12 @@ function speakable(markdown: string) {
   for (const [re, word] of SYMBOLS) t = t.replace(re, word);
   return t
     .split(/\n\s*\n/)
-    .map((p) => p.replace(/\s*\n\s*/g, " ").replace(/\.{2,}$/, ".").replace(/\s{2,}/g, " ").trim())
-    .filter((p) => /[\p{L}\p{N}]/u.test(p));
+    .map((p) => {
+      const heading = p.trimStart().startsWith(HEAD);
+      const text = p.replaceAll(HEAD, "").replace(/\s*\n\s*/g, " ").replace(/\.{2,}$/, ".").replace(/\s{2,}/g, " ").trim();
+      return { text, heading };
+    })
+    .filter((p) => /[\p{L}\p{N}]/u.test(p.text));
 }
 
 function splitLong(p: string): string[] {
@@ -87,22 +94,43 @@ export const endsWithThink = (piece: string) => THINK.test(piece.slice(piece.las
  * The pieces to record, in order: paragraphs joined up to about MAX_PIECE characters.
  * A piece always ends right after a "Think" question, so the lesson can pause there like a class does.
  * Paragraphs inside a piece are joined with an invisible separator (U+2063) that the voice ignores.
+ *
+ * With `units` (lessons written since tutor breaks came in), a piece also ends where a new topic (heading)
+ * begins, so the tutor can give a short break exactly at the end of a topic. Lessons saved before that
+ * are split as they always were, so their recordings and students' saved places stay right.
  */
-export function speechPieces(markdown: string): string[] {
+export function speechPieces(markdown: string, units = false): string[] {
+  return speechPiecesWithTopics(markdown, units).pieces;
+}
+
+/** The pieces, and for each piece whether it begins a new topic (only known with `units`). */
+export function speechPiecesWithTopics(markdown: string, units = false): { pieces: string[]; topicStart: boolean[] } {
   const pieces: string[] = [];
+  const topicStart: boolean[] = [];
   let cur = "";
-  for (const para of speakable(markdown).flatMap(splitLong)) {
-    if (cur && (cur + " " + para).length > MAX_PIECE) {
-      pieces.push(cur);
-      cur = para;
-    } else cur = cur ? `${cur} \u2063${para}` : para;
-    if (THINK.test(para)) {
-      pieces.push(cur);
-      cur = "";
-    }
+  let curTopic = false;
+  /** The current piece has more than headings in it. */
+  let curBody = false;
+  const push = () => {
+    pieces.push(cur);
+    topicStart.push(curTopic);
+    cur = "";
+    curTopic = false;
+    curBody = false;
+  };
+  const paras = speakable(markdown, units).flatMap((p) => splitLong(p.text).map((text, i) => ({ text, heading: p.heading && i === 0 })));
+  for (const { text: para, heading } of paras) {
+    const topic = units && heading;
+    // A heading straight after another (the lesson's title, then its first topic) stays in the same piece.
+    if (topic && cur && curBody) push();
+    else if (cur && (cur + " " + para).length > MAX_PIECE) push();
+    if (topic && !cur) curTopic = true;
+    cur = cur ? `${cur} \u2063${para}` : para;
+    if (!topic) curBody = true;
+    if (THINK.test(para)) push();
   }
-  if (cur) pieces.push(cur);
-  return pieces;
+  if (cur) push();
+  return { pieces, topicStart };
 }
 
 /** The text of a piece for showing on screen. */
@@ -118,8 +146,8 @@ export const pieceSpeech = (piece: string) => piece.replace(/\s*\u2063/g, "\n");
 export const VOICE_VERSION = "steady1";
 
 /** The storage folder holding one voice's recordings of one saved lesson, a file per part. */
-export const lessonAudioFolder = (chapterId: string, lang: string, body: string, voice: string) =>
-  `lessons/${chapterId}/${lang}/${fingerprint(body)}/${voice}-${VOICE_VERSION}`;
+export const lessonAudioFolder = (chapterId: string, lang: string, body: string, voice: string, units = false) =>
+  `lessons/${chapterId}/${lang}/${fingerprint(body)}/${voice}-${VOICE_VERSION}${units ? "-units" : ""}`;
 
 /** Short, stable fingerprint of a text, used to name recorded speech so a changed text is re-recorded. */
 export function fingerprint(text: string) {

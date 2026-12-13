@@ -13,7 +13,9 @@ export type Activity =
   | "voice_answer"
   | "voice_intro"
   | "voice_greeting"
-  | "voice_sample";
+  | "voice_sample"
+  | "planning"
+  | "voice_break";
 
 /** What a call was for and who caused it, saved with its cost. */
 export type UsageContext = {
