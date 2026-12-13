@@ -16,6 +16,8 @@ export const ACTIVITY_LABEL: Record<Activity, string> = {
   voice_intro: "Recording tutors' hello",
   voice_greeting: "Recording greetings by name",
   voice_sample: "Trying voices",
+  planning: "Planning lessons with the tutor",
+  voice_break: "Recording tutors announcing breaks",
 };
 
 export type UsageRow = {

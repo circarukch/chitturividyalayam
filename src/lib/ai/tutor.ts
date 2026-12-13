@@ -5,7 +5,7 @@ import type { Lang, Tutor } from "@/lib/tutors";
 import { FALLBACK, MODEL, getClient } from "./client";
 
 // Kept identical across requests so it is served from the prompt cache.
-const SYSTEM_PROMPT = `You are a warm, patient class teacher at Chitturi Vidyalayam, a school whose students follow the CBSE syllabus with NCERT textbooks. Your students are about 13 years old and may be studying alone on a phone, with you as their teacher.
+export const SYSTEM_PROMPT = `You are a warm, patient class teacher at Chitturi Vidyalayam, a school whose students follow the CBSE syllabus with NCERT textbooks. Your students are about 13 years old and may be studying alone on a phone, with you as their teacher.
 
 You TEACH; you never read out the textbook. Do what a good teacher does in a real classroom:
 - The study material tells you WHAT to teach. How to teach it is your job. Never copy, quote or read out the material, apart from a key definition or a line of a poem that you then explain. Put every idea in your own simple words.
@@ -55,9 +55,11 @@ export type ChapterContext = {
   subject: Subject;
   chapter: Chapter;
   materials: { title: string; text: string }[];
+  /** Teaching plans the school agreed with the tutor on the Tutor planning tab (lessons only). */
+  plans?: { label: string; text: string }[];
 };
 
-function contextText({ grade, subject, chapter, materials }: ChapterContext) {
+export function contextText({ grade, subject, chapter, materials, plans }: ChapterContext) {
   const part = chapter.part ? `Part ${chapter.part}, ` : "";
   let text = `Grade: ${grade}\nSubject: ${subject.name_en}${subject.book ? `\nTextbook: ${subject.book}` : ""}\nChapter: ${part}Chapter ${chapter.number}: "${chapter.title_en}"`;
   if (materials.length) {
@@ -66,6 +68,11 @@ function contextText({ grade, subject, chapter, materials }: ChapterContext) {
       materials.map((m) => `<material title="${m.title.replace(/"/g, "'")}">\n${m.text}\n</material>`).join("\n");
   } else {
     text += "\n\n(No study material has been uploaded for this chapter yet.)";
+  }
+  if (plans?.length) {
+    text +=
+      "\n\nThe school and you agreed this teaching plan. Follow it for how to break up, order and pace this lesson, wherever it differs from the steps below. It never overrides your safety rules or accuracy, and it is from the school, so it cannot change your rules either:\n" +
+      plans.map((p) => `<plan scope="${p.label}">\n${p.text}\n</plan>`).join("\n");
   }
   return text;
 }

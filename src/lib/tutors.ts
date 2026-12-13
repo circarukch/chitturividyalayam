@@ -89,3 +89,25 @@ export const VOICE_SAMPLE: Record<Lang, string> = {
   te: "నమస్తే! ఈ రోజు మనం కిరణజన్య సంయోగక్రియ గురించి నేర్చుకుందాం. మొక్కలు తమ ఆహారాన్ని ఎలా తయారు చేసుకుంటాయో చూద్దాం.",
   hi: "नमस्ते! आज हम प्रकाश संश्लेषण के बारे में सीखेंगे। देखते हैं कि पौधे अपना भोजन कैसे बनाते हैं।",
 };
+
+const BREAK_WORDS: Record<Lang, Record<number, string>> = {
+  en: { 30: "half a minute", 60: "one minute", 90: "one and a half minutes", 120: "two minutes" },
+  te: { 30: "అర నిమిషం", 60: "ఒక నిమిషం", 90: "ఒకటిన్నర నిమిషాలు", 120: "రెండు నిమిషాలు" },
+  hi: { 30: "आधे मिनट", 60: "एक मिनट", 90: "डेढ़ मिनट", 120: "दो मिनट" },
+};
+
+/** How long a break is, in words, for the screen. */
+export const breakWords = (lang: Lang, seconds: number) => BREAK_WORDS[lang][seconds] ?? BREAK_WORDS[lang][60];
+
+/**
+ * What the tutor says when it gives a short break after a topic. The same for every student, so it is
+ * recorded once per tutor, language and break length.
+ */
+export function breakLine(lang: Lang, seconds: number) {
+  const d = breakWords(lang, seconds);
+  return {
+    en: `Well done, we have finished this part! Let's take a short break of ${d}. Stand up and stretch, look at something far away to rest your eyes, and drink some water. Press Continue when you are ready.`,
+    te: `బాగా చేశారు, ఈ భాగం పూర్తయింది! ఇప్పుడు ${d} చిన్న విరామం తీసుకుందాం. లేచి నిలబడి కాస్త ఒళ్ళు విరుచుకోండి, కళ్ళకు విశ్రాంతి కోసం దూరంగా చూడండి, కొన్ని నీళ్ళు తాగండి. సిద్ధమయ్యాక Continue నొక్కండి.`,
+    hi: `शाबाश, यह हिस्सा पूरा हो गया! चलिए, अब ${d} का छोटा-सा ब्रेक लेते हैं। खड़े होकर थोड़ा स्ट्रेच कीजिए, आँखों को आराम देने के लिए दूर देखिए, और थोड़ा पानी पी लीजिए। तैयार हों तो Continue दबाइए।`,
+  }[lang];
+}

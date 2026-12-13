@@ -78,13 +78,18 @@ export async function chapterInfo(chapterId: string) {
 }
 
 export async function savedLesson(chapterId: string, lang: Lang): Promise<string | null> {
+  return (await savedLessonRow(chapterId, lang))?.body ?? null;
+}
+
+/** The saved lesson, and whether it is spoken in parts that end with each topic (lessons written since tutor breaks). */
+export async function savedLessonRow(chapterId: string, lang: Lang): Promise<{ body: string; units: boolean } | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("lessons")
-    .select("body")
+    .select("body, speech_units")
     .eq("chapter_id", chapterId)
     .eq("lang", lang)
     .eq("model", LESSON_TAG)
-    .maybeSingle<{ body: string }>();
-  return data?.body ?? null;
+    .maybeSingle<{ body: string; speech_units: boolean | null }>();
+  return data ? { body: data.body, units: data.speech_units === true } : null;
 }

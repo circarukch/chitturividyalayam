@@ -7,6 +7,7 @@ import { isLang, type Lang } from "@/lib/tutors";
 import { getClient, LESSON_TAG } from "./client";
 import { aiProblemForAdmin } from "./errors";
 import { lessonRequest } from "./tutor";
+import { plansForChapter } from "@/lib/teaching-plans";
 import { logClaude } from "@/lib/usage/log";
 
 /**
@@ -43,10 +44,13 @@ export async function startPreparing(items: { chapterId: string; lang: Lang }[],
   const built = await eachLimited(items, 4, async ({ chapterId, lang }) => {
     const info = await chapterInfo(chapterId);
     if (!info) return null;
-    const materials = await chapterMaterials(chapterId, { activity: "material_read", paidFor: "admin", chapterId });
+    const [materials, plans] = await Promise.all([
+      chapterMaterials(chapterId, { activity: "material_read", paidFor: "admin", chapterId }),
+      plansForChapter(chapterId, info.subject.id),
+    ]);
     return {
       custom_id: lessonId(chapterId, lang),
-      params: lessonRequest({ grade: info.grade, subject: info.subject, chapter: info.chapter, materials }, lang),
+      params: lessonRequest({ grade: info.grade, subject: info.subject, chapter: info.chapter, materials, plans }, lang),
     };
   });
   const requests = built.filter((r) => r !== null);
@@ -111,7 +115,7 @@ export async function collectPrepared(): Promise<PreparingStatus> {
           failedItems.push(r.custom_id);
           continue;
         }
-        const { error } = await db.from("lessons").upsert({ chapter_id: where.chapterId, lang: where.lang, body, model: LESSON_TAG });
+        const { error } = await db.from("lessons").upsert({ chapter_id: where.chapterId, lang: where.lang, body, model: LESSON_TAG, speech_units: true });
         if (error) {
           console.error("saving a prepared lesson failed", error);
           failed++;

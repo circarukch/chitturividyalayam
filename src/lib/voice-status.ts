@@ -13,7 +13,7 @@ export type VoiceProgress = { voice: string; recorded: number; parts: number };
  * Keyed by `${chapterId}_${lang}`.
  */
 export async function voiceStatus(
-  lessons: { chapter_id: string; lang: Lang; body: string }[],
+  lessons: { chapter_id: string; lang: Lang; body: string; speech_units?: boolean | null }[],
   voices: string[],
 ): Promise<Map<string, VoiceProgress[]>> {
   const out = new Map<string, VoiceProgress[]>();
@@ -21,8 +21,9 @@ export async function voiceStatus(
   const storage = createServiceClient().storage.from("tutor-audio");
 
   const jobs = lessons.flatMap((l) => {
-    const parts = speechPieces(l.body).length;
-    return voices.map((voice) => ({ key: `${l.chapter_id}_${l.lang}`, voice, parts, prefix: lessonAudioFolder(l.chapter_id, l.lang, l.body, voice) }));
+    const units = l.speech_units === true;
+    const parts = speechPieces(l.body, units).length;
+    return voices.map((voice) => ({ key: `${l.chapter_id}_${l.lang}`, voice, parts, prefix: lessonAudioFolder(l.chapter_id, l.lang, l.body, voice, units) }));
   });
 
   // A few folders at a time, so a long chapter list doesn't flood storage.

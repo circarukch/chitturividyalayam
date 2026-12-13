@@ -5,9 +5,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExterna
 import { Markdown } from "./Markdown";
 import { useSpeech, type StartAt } from "./useSpeech";
 import { Spinner } from "./PageLoading";
-import { endsWithThink, fingerprint, pieceText, speechPieces } from "@/lib/speech";
+import { endsWithThink, fingerprint, pieceText, speechPieces, speechPiecesWithTopics } from "@/lib/speech";
+import { countdown, planBreaks } from "@/lib/lesson-breaks";
+import { NotesBoxes, useLessonNotes, type Notes } from "./LessonNotes";
 import { clock, locate, pieceLengths, pieceSentences, type Sentence } from "@/lib/lesson-timing";
-import { isLang, LANG_CODE, LANG_LABEL, LANGS, lessonGreeting, tutorName, type Lang } from "@/lib/tutors";
+import { breakWords, isLang, LANG_CODE, LANG_LABEL, LANGS, lessonGreeting, tutorName, type Lang } from "@/lib/tutors";
 
 /** Where a student paused a spoken lesson, as saved on the server. */
 export type SavedProgress = { fp: string; part: number; seconds: number; durations: number[]; finished: boolean; at: string };
@@ -129,7 +131,13 @@ export function TutorLesson({
   preview,
   progress = {},
   studentName,
+  units: savedUnits = {},
+  notes: savedNotes = {},
 }: {
+  /** Which saved lessons are spoken in parts that end with each topic (written since tutor breaks came in). */
+  units?: Partial<Record<Lang, boolean>>;
+  /** The student's saved Comments & Suggestions and Doubts for this chapter. */
+  notes?: Partial<Notes>;
   /** The signed-in student's name, for the tutor's hello. */
   studentName?: string | null;
   /** Where this student paused this tutor's lesson before, per language. */
@@ -147,6 +155,9 @@ export function TutorLesson({
 }) {
   const lang = useSyncExternalStore(langStore.subscribe, langStore.get, () => "en" as Lang);
   const [lessons, setLessons] = useState(saved);
+  const [units, setUnits] = useState(savedUnits);
+  const notesApi = useLessonNotes(chapterId, savedNotes);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string>();
   const [rate, setRate] = useState(1);
@@ -182,14 +193,20 @@ export function TutorLesson({
 
   const name = tutorName(tutor, lang);
   const lesson = lessons[lang];
-  const pieces = useMemo(() => (lesson && status !== "writing" ? speechPieces(lesson) : []), [lesson, status]);
+  const unitsOn = Boolean(units[lang]);
+  const split = useMemo(
+    () => (lesson && status !== "writing" ? speechPiecesWithTopics(lesson, unitsOn) : { pieces: [] as string[], topicStart: [] as boolean[] }),
+    [lesson, status, unitsOn],
+  );
+  const pieces = split.pieces;
   const lessonUrls = useMemo(
     () => pieces.map((_, i) => `/api/tutor/audio?kind=lesson&chapter=${chapterId}&lang=${lang}&tutor=${tutor.id}&part=${i}`),
     [pieces, chapterId, lang, tutor.id],
   );
   const lessonKey = `lesson:${lang}`;
   const thinkStops = useMemo(() => pieces.map(endsWithThink), [pieces]);
-  const fp = useMemo(() => (lesson && status !== "writing" ? fingerprint(lesson) : ""), [lesson, status]);
+  // Lessons spoken by topic have their own set of parts, so a place saved in the older parts isn't reused.
+  const fp = useMemo(() => (lesson && status !== "writing" ? fingerprint(lesson) + (unitsOn ? "u" : "") : ""), [lesson, status, unitsOn]);
   const texts = useMemo(() => pieces.map(pieceText), [pieces]);
   const sentences = useMemo(() => pieceSentences(pieces), [pieces]);
   useEffect(() => {
@@ -226,6 +243,16 @@ export function TutorLesson({
 
   const known = useMemo(() => (lengthsByLang[lang]?.fp === fp ? lengthsByLang[lang]!.list : []), [lengthsByLang, lang, fp]);
   const timing = useMemo(() => pieceLengths(texts, known, lang), [texts, known, lang]);
+  /** The short breaks the tutor gives after long topics: seconds after each part, 0 for none. */
+  const breaksAfter = useMemo(() => planBreaks(timing.lengths, split.topicStart, thinkStops), [timing.lengths, split.topicStart, thinkStops]);
+  const breaks = useMemo(
+    () => ({
+      after: breaksAfter,
+      clip: (secs: number) => (ready.voice ? `/api/tutor/audio?kind=break&tutor=${tutor.id}&lang=${lang}&secs=${secs}` : undefined),
+    }),
+    [breaksAfter, ready.voice, tutor.id, lang],
+  );
+  const breakCount = breaksAfter.filter(Boolean).length;
   const spotRaw = spots[lang];
   const spot = spotRaw && spotRaw.fp === fp && spotRaw.part < pieces.length ? spotRaw : undefined;
 
@@ -251,6 +278,8 @@ export function TutorLesson({
       return;
     }
     setLessons((s) => ({ ...s, [lang]: result.text }));
+    // A lesson written now is saved to be spoken topic by topic.
+    setUnits((u) => ({ ...u, [lang]: true }));
     setStatus("done");
   }
 
@@ -304,6 +333,22 @@ export function TutorLesson({
 
   const lessonPlaying = speech.key === lessonKey;
 
+  // The tutor's short break: a countdown, after which the student carries on when they are ready.
+  const resting = lessonPlaying && speech.resting > 0;
+  const [restLeft, setRestLeft] = useState(0);
+  useEffect(() => {
+    if (!resting) return;
+    const end = Date.now() + speech.resting * 1000;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starts the countdown the moment the break begins
+    setRestLeft(speech.resting);
+    const t = setInterval(() => {
+      const left = Math.max(0, (end - Date.now()) / 1000);
+      setRestLeft(left);
+      if (!left) clearInterval(t);
+    }, 500);
+    return () => clearInterval(t);
+  }, [resting, speech.resting, speech.index]);
+
   // Where the student is in the whole lesson, in seconds.
   const position = lessonPlaying
     ? speech.ended
@@ -325,7 +370,7 @@ export function TutorLesson({
       const at = new Date().toISOString();
       if (!lessonPlaying) return spot ? { ...spot, at } : null;
       if (speech.ended) return { fp, part: 0, seconds: 0, finished: true, at };
-      if (speech.thinking) return { fp, part: Math.min(speech.index + 1, pieces.length - 1), seconds: 0, finished: false, at };
+      if (speech.thinking || speech.resting) return { fp, part: Math.min(speech.index + 1, pieces.length - 1), seconds: 0, finished: false, at };
       return { fp, part: speech.index, seconds: speech.time, finished: false, at };
     };
   });
@@ -353,7 +398,7 @@ export function TutorLesson({
   // Save when the lesson pauses, moves to another part, stops for a question or ends; and every 15 seconds while it plays.
   useEffect(() => {
     if (lessonPlaying) saveProgress();
-  }, [lessonPlaying, speech.playing, speech.index, speech.thinking, speech.ended, saveProgress]);
+  }, [lessonPlaying, speech.playing, speech.index, speech.thinking, speech.resting, speech.ended, saveProgress]);
   useEffect(() => {
     if (!lessonPlaying || !speech.playing) return;
     const t = setInterval(() => saveProgress(), 15_000);
@@ -392,7 +437,7 @@ export function TutorLesson({
   /** Plays from a time in the whole lesson (tapping a sentence). */
   function playFrom(t: number) {
     const { part, within } = locate(t, timing.starts, timing.lengths);
-    toggle(lessonKey, lessonUrls, part, thinkStops, startAt(part, within) ?? { seconds: 0 });
+    toggle(lessonKey, lessonUrls, part, thinkStops, startAt(part, within) ?? { seconds: 0 }, undefined, breaks);
   }
 
   /** The tutor says hello once each time the student opens the lesson: by name, or welcome back when carrying on. */
@@ -406,16 +451,16 @@ export function TutorLesson({
   const greetingText = lessonGreeting(tutor, lang, studentName, greetingBack);
 
   function mainButton() {
-    if (lessonPlaying && speech.thinking) return toggle(lessonKey, lessonUrls, speech.index + 1, thinkStops);
-    if (lessonPlaying && !speech.ended) return toggle(lessonKey, lessonUrls, speech.index, thinkStops);
+    if (lessonPlaying && (speech.thinking || speech.resting)) return toggle(lessonKey, lessonUrls, speech.index + 1, thinkStops, null, undefined, breaks);
+    if (lessonPlaying && !speech.ended) return toggle(lessonKey, lessonUrls, speech.index, thinkStops, null, undefined, breaks);
     const back = !lessonPlaying && hasSpot && Boolean(spot);
     setGreetingBack(back);
-    if (!back || !spot) return toggle(lessonKey, lessonUrls, 0, thinkStops, null, hello(false));
-    toggle(lessonKey, lessonUrls, spot.part, thinkStops, startAt(spot.part, spot.seconds), hello(true));
+    if (!back || !spot) return toggle(lessonKey, lessonUrls, 0, thinkStops, null, hello(false), breaks);
+    toggle(lessonKey, lessonUrls, spot.part, thinkStops, startAt(spot.part, spot.seconds), hello(true), breaks);
   }
 
   const mainLabel =
-    lessonPlaying && speech.thinking
+    lessonPlaying && (speech.thinking || speech.resting)
       ? "Continue"
       : lessonPlaying && speech.ended
         ? "Listen again"
@@ -558,6 +603,14 @@ export function TutorLesson({
                       </option>
                     ))}
                   </select>
+                  <button
+                    type="button"
+                    aria-expanded={notesOpen}
+                    onClick={() => setNotesOpen((o) => !o)}
+                    className={`rounded-full border px-3 py-1.5 text-sm sm:py-2 ${notesOpen ? "border-brand bg-brand-light font-semibold text-brand-dark" : "border-slate-300"}`}
+                  >
+                    {notesOpen ? "Hide notes" : "My notes"}
+                  </button>
                   {lessonPlaying && speech.loading && (
                     <span role="status" className="ml-auto flex items-center gap-2 text-sm text-slate-500">
                       <Spinner className="size-4" />
@@ -595,12 +648,17 @@ export function TutorLesson({
                     {clock(timing.total)}
                   </span>
                 </div>
+                {breakCount > 0 && !lessonPlaying && !hasSpot && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    {name} will give {breakCount === 1 ? "a short break" : `${breakCount} short breaks`} after the longer topics. You can still pause any time.
+                  </p>
+                )}
                 {!lessonPlaying && hasSpot && (
                   <button
                     type="button"
                     onClick={() => {
                       setGreetingBack(false);
-                      toggle(lessonKey, lessonUrls, 0, thinkStops, null, hello(false));
+                      toggle(lessonKey, lessonUrls, 0, thinkStops, null, hello(false), breaks);
                     }}
                     className="text-sm font-semibold text-brand underline"
                   >
@@ -621,12 +679,49 @@ export function TutorLesson({
                     <p className="mt-1">{pieceText(pieces[speech.index]).split(/(?=Think:|ఆలోచించండి:|सोचिए:)/).pop()}</p>
                   </div>
                 ) : null}
+                {resting && (
+                  <div lang={lang} role="status" className="mt-2 rounded-xl bg-green-50 p-3 text-sm text-green-900 ring-1 ring-green-200">
+                    {restLeft > 0 ? (
+                      <>
+                        <p className="font-semibold">
+                          {
+                            {
+                              en: `Short break: ${countdown(restLeft)} left`,
+                              te: `చిన్న విరామం: ఇంకా ${countdown(restLeft)}`,
+                              hi: `छोटा ब्रेक: ${countdown(restLeft)} बाकी`,
+                            }[lang]
+                          }
+                        </p>
+                        <p className="mt-1">
+                          {
+                            {
+                              en: `${name} is giving you ${breakWords(lang, speech.resting)} to stand up, stretch, rest your eyes and drink some water. Press Continue whenever you are ready.`,
+                              te: `లేచి నిలబడి, ఒళ్ళు విరుచుకుని, కళ్ళకు విశ్రాంతి ఇచ్చి, నీళ్ళు తాగడానికి ${name} మీకు ${breakWords(lang, speech.resting)} ఇస్తున్నారు. సిద్ధమైనప్పుడు Continue నొక్కండి.`,
+                              hi: `${name} आपको खड़े होने, स्ट्रेच करने, आँखों को आराम देने और पानी पीने के लिए ${breakWords(lang, speech.resting)} दे ${tutor.gender === "male" ? "रहे" : "रही"} हैं। जब तैयार हों, Continue दबाइए।`,
+                            }[lang]
+                          }
+                        </p>
+                      </>
+                    ) : (
+                      <p className="font-semibold">
+                        {
+                          {
+                            en: "Break is over. Press Continue when you are ready.",
+                            te: "విరామం అయిపోయింది. సిద్ధమైనప్పుడు Continue నొక్కండి.",
+                            hi: "ब्रेक खत्म हुआ। तैयार हों तो Continue दबाइए।",
+                          }[lang]
+                        }
+                      </p>
+                    )}
+                  </div>
+                )}
+                {notesOpen && <NotesBoxes api={notesApi} lang={lang} compact />}
                 {lessonPlaying && speech.intro && (
                   <p lang={lang} role="status" className="mt-3 rounded-xl bg-brand-light/60 p-3 text-sm font-medium text-brand-dark sm:text-base">
                     {greetingText}
                   </p>
                 )}
-                {!(lessonPlaying && speech.thinking) && <FollowAlong sentences={sentences} activeId={activeId} lang={lang} onPick={(x) => playFrom((timing.starts[x.part] ?? 0) + x.start * (timing.lengths[x.part] ?? 0))} />}
+                {!(lessonPlaying && speech.thinking) && !notesOpen && <FollowAlong sentences={sentences} activeId={activeId} lang={lang} onPick={(x) => playFrom((timing.starts[x.part] ?? 0) + x.start * (timing.lengths[x.part] ?? 0))} />}
                 {speech.error && speech.key === lessonKey && <p className="mt-2 text-sm text-red-700">{speech.error}</p>}
               </div>
             )}
@@ -635,6 +730,17 @@ export function TutorLesson({
             )}
             {lessonView}
           </>
+        )}
+
+        {lesson && status !== "writing" && !notesOpen && (
+          <div className="mt-8 border-t border-slate-200 pt-6">
+            <h2 className="text-lg font-semibold">My notes</h2>
+            <p className="mb-3 text-sm text-slate-600">
+              Write while you listen. Your notes are saved as you type, and you can come back and change them any time. Please don&apos;t write
+              personal details like your address or phone number.
+            </p>
+            <NotesBoxes api={notesApi} lang={lang} />
+          </div>
         )}
 
         {lesson && status !== "writing" && (

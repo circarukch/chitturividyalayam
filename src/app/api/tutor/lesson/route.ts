@@ -5,6 +5,7 @@ import { chapterMaterials } from "@/lib/material-text";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { chapterInfo, json, learner, savedLesson, tutorReady } from "@/lib/tutor-server";
 import { isLang } from "@/lib/tutors";
+import { plansForChapter } from "@/lib/teaching-plans";
 import { payer } from "@/lib/usage/log";
 
 // Writing a long lesson the first time can take a few minutes.
@@ -29,8 +30,11 @@ export async function POST(request: Request) {
   if (saved) return new Response(saved, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Lesson": "saved" } });
   if (!tutorReady) return json({ error: "not-configured" }, 503);
 
-  const materials = await chapterMaterials(chapterId, { activity: "material_read", paidFor: "admin", userId: me.id, chapterId });
-  const stream = streamLesson({ grade: info.grade, subject: info.subject, chapter: info.chapter, materials }, lang);
+  const [materials, plans] = await Promise.all([
+    chapterMaterials(chapterId, { activity: "material_read", paidFor: "admin", userId: me.id, chapterId }),
+    plansForChapter(chapterId, info.subject.id),
+  ]);
+  const stream = streamLesson({ grade: info.grade, subject: info.subject, chapter: info.chapter, materials, plans }, lang);
   let finish = () => {};
   writing.set(key, new Promise<void>((r) => (finish = r)));
   stream.finalMessage().catch(() => {}).finally(() => {
@@ -43,7 +47,7 @@ export async function POST(request: Request) {
     async (body) => {
       const { error } = await createServiceClient()
         .from("lessons")
-        .upsert({ chapter_id: chapterId, lang, body, model: LESSON_TAG });
+        .upsert({ chapter_id: chapterId, lang, body, model: LESSON_TAG, speech_units: true });
       if (error) console.error("saving lesson failed", error);
     },
     { "X-Lesson": "new", "X-Materials": String(materials.length) },
