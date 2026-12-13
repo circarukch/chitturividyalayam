@@ -53,11 +53,14 @@ const LANG_NAME: Record<Lang, string> = { en: "English", te: "Telugu", hi: "Hind
 export type ChapterContext = {
   grade: string;
   subject: Subject;
-  chapter: Chapter;
+  chapter: Chapter & { teaching_plan?: string };
   materials: { title: string; text: string }[];
 };
 
-function contextText({ grade, subject, chapter, materials }: ChapterContext) {
+function contextText({ grade, subject, chapter, materials: uploaded }: ChapterContext) {
+  // The school's teaching plan for the chapter (if any) is given to the tutor as the first piece of study material.
+  const plan = chapter.teaching_plan?.trim();
+  const materials = plan ? [{ title: "The school's teaching plan for this chapter", text: plan }, ...uploaded] : uploaded;
   const part = chapter.part ? `Part ${chapter.part}, ` : "";
   let text = `Grade: ${grade}\nSubject: ${subject.name_en}${subject.book ? `\nTextbook: ${subject.book}` : ""}\nChapter: ${part}Chapter ${chapter.number}: "${chapter.title_en}"`;
   if (materials.length) {
