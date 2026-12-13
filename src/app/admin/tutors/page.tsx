@@ -209,7 +209,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
   const supabase = await createClient();
   const since = daysAgo(30);
   const aiOn = setup.ai && setup.storage;
-  const [{ data }, { data: qs }, { data: flagged }, curriculum, { data: written }, { data: files }, { data: bodies }, claudeProblem, voiceProblem, preparing] =
+  const [{ data }, { data: qs }, { data: flagged }, curriculum, { data: written }, { data: files }, { data: planned }, { data: bodies }, claudeProblem, voiceProblem, preparing] =
     await Promise.all([
     supabase.from("tutors").select(TUTOR_COLUMNS).order("position").order("name").returns<Tutor[]>(),
     supabase
@@ -229,6 +229,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
     getCurriculum(),
     supabase.from("lessons").select("chapter_id, lang").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang }[]>(),
     supabase.from("materials").select("chapter_id").returns<{ chapter_id: string | null }[]>(),
+    supabase.from("chapters").select("id").neq("teaching_plan", "").returns<{ id: string }[]>(),
     supabase.from("lessons").select("chapter_id, lang, body").eq("model", LESSON_TAG).returns<{ chapter_id: string; lang: Lang; body: string }[]>(),
     readProblem("claude"),
     readProblem("voice"),
@@ -258,7 +259,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
         .filter((s) => s.chapters.length)
         .map((s) => ({
           id: s.id,
-          name: `${s.icon} ${s.name_en}`,
+          name: [s.icon, s.name_en].filter(Boolean).join(" "),
           chapters: s.chapters.map((c) => ({ id: c.id, part: c.part, number: c.number, title: c.title_en, ready: ready.get(c.id) ?? [] })),
         })),
     }))
@@ -266,6 +267,7 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
   const queuedFor = (chapterId: string) => LANGS.filter((l) => preparing?.queued.has(lessonId(chapterId, l)));
   const failedIds = new Set(preparing?.last?.failed_items ?? []);
   const failedFor = (chapterId: string) => LANGS.filter((l) => failedIds.has(lessonId(chapterId, l)));
+  const hasPlan = new Set((planned ?? []).map((c) => c.id));
   const fileCount = new Map<string, number>();
   for (const f of files ?? []) if (f.chapter_id) fileCount.set(f.chapter_id, (fileCount.get(f.chapter_id) ?? 0) + 1);
   // How much of each ready lesson is already recorded, in the voice of each tutor students can pick.
@@ -298,12 +300,13 @@ export default async function AdminTutorsPage({ searchParams }: PageProps<"/admi
         .filter((s) => s.chapters.length)
         .map((s) => ({
           id: s.id,
-          name: `${s.icon} ${s.name_en}`,
+          name: [s.icon, s.name_en].filter(Boolean).join(" "),
           chapters: s.chapters.map((c) => ({
             id: c.id,
             label: chapterNumberLabel(c),
             title: c.title_en,
             files: fileCount.get(c.id) ?? 0,
+            plan: hasPlan.has(c.id),
             ready: ready.get(c.id) ?? [],
             queued: queuedFor(c.id),
             failed: failedFor(c.id),

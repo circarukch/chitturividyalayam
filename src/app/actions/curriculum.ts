@@ -57,7 +57,7 @@ export async function saveSubject(fd: FormData) {
     name_en: text(fd, "name_en", 100),
     name_te: text(fd, "name_te", 100),
     book: text(fd, "book", 200),
-    icon: text(fd, "icon", 8) || "📘",
+    icon: text(fd, "icon", 8),
     position: int(fd, "position") ?? 0,
   };
   if (!row.name_en) done(back, "The English name can't be empty.");
@@ -90,6 +90,8 @@ export async function saveChapter(fd: FormData) {
     number: int(fd, "number") ?? 0,
     title_en: text(fd, "title_en", 200),
     title_te: text(fd, "title_te", 200),
+    // Only forms that show the teaching plan box change it.
+    ...(fd.has("teaching_plan") ? { teaching_plan: text(fd, "teaching_plan", 20000) } : {}),
   };
   if (!row.title_en) done(back, "The English title can't be empty.");
   const { error } = id

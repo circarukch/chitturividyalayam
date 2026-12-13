@@ -11,6 +11,8 @@ export type PrepareChapter = {
   title: string;
   /** How many study material files are uploaded for this chapter. */
   files: number;
+  /** True when the school wrote a teaching plan for this chapter. */
+  plan: boolean;
   /** Languages this chapter's lesson is already written in. */
   ready: Lang[];
   /** Languages being written right now in a batch. */
@@ -170,10 +172,13 @@ export function PrepareLessonsPicker({ grades, canRun }: { grades: PrepareGrade[
                             )}
                             <span>
                               <span className="font-medium">{c.label}:</span> {c.title}
-                              <span className={`block text-xs ${c.files ? "text-slate-500" : "text-amber-900"}`}>
-                                {c.files
-                                  ? `${c.files} study material file${c.files === 1 ? "" : "s"} uploaded`
-                                  : "No study material uploaded: the tutor teaches from the NCERT chapter title"}
+                              <span className={`block text-xs ${c.files || c.plan ? "text-slate-500" : "text-amber-900"}`}>
+                                {[
+                                  c.plan ? "Teaching plan written" : "",
+                                  c.files ? `${c.files} study material file${c.files === 1 ? "" : "s"} uploaded` : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ") || "No study material uploaded: the tutor teaches from the NCERT chapter title"}
                               </span>
                             </span>
                           </label>

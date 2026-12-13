@@ -1,7 +1,7 @@
 import "server-only";
 import { canLearn } from "@/lib/access";
 import { isAiConfigured, LESSON_TAG } from "@/lib/ai/client";
-import { CHAPTER_COLS, GRADE_COLS, gradeLabel, SUBJECT_COLS, type Chapter, type Grade, type Subject } from "@/lib/curriculum";
+import { CHAPTER_COLS, GRADE_COLS, TEACHING_PLAN_COL, gradeLabel, SUBJECT_COLS, type Chapter, type Grade, type Subject } from "@/lib/curriculum";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 import { createClient, getProfile, type Profile } from "@/lib/supabase/server";
 import { isVoiceConfigured } from "@/lib/tts";
@@ -68,9 +68,9 @@ export async function chapterInfo(chapterId: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("chapters")
-    .select(`${CHAPTER_COLS}, subject:subjects(${SUBJECT_COLS}, grade:grades(${GRADE_COLS}))`)
+    .select(`${CHAPTER_COLS}, ${TEACHING_PLAN_COL}, subject:subjects(${SUBJECT_COLS}, grade:grades(${GRADE_COLS}))`)
     .eq("id", chapterId)
-    .maybeSingle<Chapter & { subject: (Subject & { grade: Grade | null }) | null }>();
+    .maybeSingle<Chapter & { teaching_plan: string; subject: (Subject & { grade: Grade | null }) | null }>();
   if (!data?.subject) return null;
   const { subject: withGrade, ...chapter } = data;
   const { grade, ...subject } = withGrade;

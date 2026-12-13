@@ -150,7 +150,7 @@ export default async function CurriculumPage({ searchParams }: PageProps<"/admin
                 return (
                   <li key={s.id} className="p-4">
                     <div className="flex flex-wrap items-center gap-3">
-                      <span aria-hidden className="text-3xl">{s.icon}</span>
+                      {s.icon && <span aria-hidden className="text-3xl">{s.icon}</span>}
                       <span className="mr-auto min-w-0">
                         <span className="block font-semibold">{s.name_en}</span>
                         <span lang="te" className="block text-sm text-slate-600">{s.name_te}</span>

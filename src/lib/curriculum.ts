@@ -34,6 +34,8 @@ export type GradeWithSubjects = Grade & { subjects: SubjectWithChapters[] };
 export const GRADE_COLS = "id, name, board, position";
 export const SUBJECT_COLS = "id, grade_id, name_en, name_te, book, icon, position";
 export const CHAPTER_COLS = "id, subject_id, part, number, title_en, title_te";
+/** The school's own notes on what the tutor should teach in a chapter. Read only where the tutor or an admin needs it. */
+export const TEACHING_PLAN_COL = "teaching_plan";
 
 const byChapterOrder = (a: Chapter, b: Chapter) =>
   (a.part ?? 0) - (b.part ?? 0) || a.number - b.number || a.title_en.localeCompare(b.title_en);
