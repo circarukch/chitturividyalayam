@@ -1,5 +1,6 @@
 -- STEP 2 of adding Critical Thinking. Run AFTER the website update is live (step 1 = 0013_teaching_plan.sql).
--- Adds ONE new subject, "Critical Thinking", to Grade 8, with 10 starter chapters. Each chapter has a
+-- Adds ONE new subject, "Critical Thinking", to Grade 8, with 10 starter chapters. Each chapter practises one
+-- thinking skill on examples from Maths, Science, Social Science, English and general knowledge (GK). Each has a
 -- teaching plan the AI tutors teach from (in English, Telugu or Hindi). Admins can edit every word later
 -- on Subjects & Chapters > Critical Thinking > Edit chapter.
 -- Only ADDS rows. Never changes or deletes any existing subject, chapter, file, lesson or account.
@@ -27,280 +28,298 @@ begin
   end if;
 
   insert into public.subjects (id, grade_id, name_en, name_te, book, icon, position)
-  values (s, g, 'Critical Thinking', 'విమర్శనాత్మక ఆలోచన', 'Chitturi Vidyalayam''s own course', '',
+  values (s, g, 'Critical Thinking', 'విమర్శనాత్మక ఆలోచన', 'Thinking skills through your subjects and GK', '',
           coalesce((select max(position) from public.subjects where grade_id = g), 0) + 1);
 
   insert into public.chapters (id, subject_id, part, number, title_en, title_te, teaching_plan) values
 
   ('c7a1e5d2-0001-4c8e-9a61-0d2f8b7e5c13', s, null, 1, 'What Is Critical Thinking?', 'విమర్శనాత్మక ఆలోచన అంటే ఏమిటి?', $p$
-This subject is the school's own course, not an NCERT textbook. It helps students think clearly, fairly and carefully, a skill most schools do not teach directly.
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). The thinking skill is the lesson; the subject and GK facts are what we practise it on. Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
 - Say in their own words what critical thinking is: thinking carefully about what to believe and what to do, using reasons and evidence.
-- Tell the difference between critical thinking and simply criticising or finding fault.
-- Name the habits of a good thinker: curiosity, asking for reasons, checking evidence, being open to changing one's mind, and being fair to others.
+- Tell critical thinking apart from simply criticising or finding fault.
+- Name the habits of a good thinker: curiosity, asking for reasons, checking evidence, being ready to change one's mind, and being fair.
 
 ## Key ideas to teach
-1. Everyone thinks, but not every thought is careful. We often believe things because many people say them, because they are repeated, or because we want them to be true.
-2. Critical thinking asks three simple questions: What exactly is being said? Why should I believe it? What else could be true?
-3. "Critical" here means careful judging, like a cricket umpire who checks the replay before deciding, not someone who just complains.
-4. A good thinker is willing to say "I was wrong" when the evidence shows it. This is a strength, not a weakness.
-5. Critical thinking is useful everywhere: in studies, in buying things, in friendships, in reading the news, and in deciding what to do with one's time.
+1. Critical thinking asks three questions: What exactly is being said? Why should I believe it? What else could be true?
+2. "Critical" means careful judging, like a cricket third umpire who checks the replay before deciding.
+3. Great thinkers changed their minds when evidence demanded it. For centuries people believed the Sun goes round the Earth, because that is what it looks like. Aryabhata (about 1,500 years ago) already suggested the Earth spins on its axis, and later astronomers like Copernicus and Galileo showed the Earth goes round the Sun.
+4. Saying "I was wrong" when evidence shows it is a strength, not a weakness.
 
-## Everyday Indian examples to use
-- A shopkeeper says "Buy one, get one free!" Is it really cheaper than buying two of a smaller pack at the next shop?
-- A classmate says "Everyone in our class has a phone." Is it really everyone?
-- An old saying: "If a cat crosses your path, your work will fail." How could we check whether that is true?
+## Practise it on your subjects and GK
+- Science: "Heavier things always fall faster." Most people believed this for almost 2,000 years because a great thinker, Aristotle, said so. Galileo tested it. Without air pushing back, a heavy and a light object fall together. What did Galileo do that others did not?
+- Maths: "Multiplying always makes a number bigger." Check it with 10 × 1/2. One example against a rule is enough to break it.
+- GK: "The Great Wall of China can be seen from the Moon with the naked eye." It cannot: it is very long but too narrow. Why do people keep repeating it?
+- Social Science: a textbook gives a date; a film shows a different story about the same event. Which should we trust, and why?
 
 ## Activity to do together
-Give three short statements ("This toothpaste is used by 9 out of 10 dentists", "It always rains when I forget my umbrella", "Mangoes are the best fruit") and ask the student, for each one: What is being said? What reason is given? How could we check it?
+Give four statements (one from Science, one from Maths, one from GK, one from everyday life). For each the student says: What is claimed? What reason is given? How could we check it?
 
 ## Mistake students often make
-Thinking that critical thinking means disagreeing with everything, or being rude to elders. Explain that it means asking for reasons politely and respectfully, and accepting good reasons when they are given.
+Thinking critical thinking means disagreeing with everything or being rude to elders. It means asking for reasons politely and accepting good reasons when they are given.
 $p$),
 
   ('c7a1e5d2-0002-4c8e-9a61-0d2f8b7e5c13', s, null, 2, 'Asking Good Questions', 'మంచి ప్రశ్నలు అడగడం', $p$
-This subject is the school's own course, not an NCERT textbook.
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
-- Understand that asking questions is the starting point of all learning and discovery.
-- Tell a closed question (yes or no, one fact) from an open question (how, why, what if).
-- Use the "5 Ws and 1 H" (Who, What, When, Where, Why, How) to understand any situation.
-- Ask follow-up questions that go deeper, including "How do you know?" and "What would change your mind?"
+- See that every discovery starts with a question.
+- Tell closed questions (yes/no, one fact) from open questions (how, why, what if).
+- Use the 5 Ws and 1 H (Who, What, When, Where, Why, How) to understand any topic or event.
+- Ask follow-up questions such as "How do we know?" and "What would change our mind?"
 
 ## Key ideas to teach
-1. Scientists, detectives and journalists all start with questions. C. V. Raman wondered why the sea looks blue; that question led to the Raman effect and a Nobel Prize.
-2. Closed questions get short answers ("Is it raining?"). Open questions start thinking ("Why does it rain more in Kerala than in Rajasthan?"). Both are useful, at the right time.
-3. The 5 Ws and 1 H help us see the whole picture of any news, story or problem.
-4. The "Why" ladder: asking "why?" several times gets to the real reason behind a problem. Example: "I was late." Why? "The bus was late." Why? "I missed the first bus." Why? "I woke up late." Why? "I slept late watching videos." Now we have found the real cause.
-5. A good question is clear, about one thing, and possible to answer by looking for evidence.
+1. Discoveries begin with questions. On a sea voyage in 1921, C. V. Raman wondered why the sea looks so blue. That question led to the Raman effect and India's first Nobel Prize in science (1930).
+2. Closed questions check facts ("Is the Godavari longer than the Krishna?"). Open questions start thinking ("Why does Cherrapunji get so much more rain than Jaisalmer?").
+3. The "why" ladder: keep asking "why?" to reach the root. Plants in a pot dry up. Why? Water drains away. Why? The soil is sandy. Why? ... until a real cause appears.
+4. Definitions matter. "Which is the tallest mountain?" Mount Everest is the highest above sea level, but Mauna Kea in Hawaii is taller from its base on the sea floor. A clearer question gets a clearer answer.
 
-## Everyday Indian examples to use
-- Reading a newspaper headline: "Water shortage in the city". Who is affected? Since when? Why? What is being done?
-- Asking a doctor or pharmacist politely: "What is this medicine for, and how long should I take it?" (as an example of a good question, not medical advice).
+## Practise it on your subjects and GK
+- Social Science: use the 5 Ws and 1 H on the Dandi March (1930): who led it, what was it about, when, where, why salt, and how did it change the freedom struggle?
+- Science: turn a fact into questions. "Plants make food in their leaves." How do we know? What do they need? What if a leaf is kept in the dark?
+- Maths: a good question changes a problem. "Is 1 a prime number?" leads to "What exactly is the definition of a prime?"
+- English: before reading a chapter, ask three questions from its title and check which ones the text answers.
 
 ## Activity to do together
-Show a simple situation: "Ravi's plants on the balcony are drying up even though he waters them every day." Ask the student to write five questions about it, then sort them into open and closed. Discuss which question would help Ravi most.
+Give a short GK paragraph (for example about the Chandrayaan-3 landing in 2023). The student writes five questions about it, marks each open or closed, and picks the one that would teach them the most.
 
 ## Mistake students often make
-Feeling shy about asking questions in class, thinking it shows they are weak. Explain that the best students and scientists ask the most questions, and that one student's question usually helps the whole class.
+Feeling shy to ask questions in case they look weak. The best scientists ask the most questions, and one student's question usually helps the whole class.
 $p$),
 
   ('c7a1e5d2-0003-4c8e-9a61-0d2f8b7e5c13', s, null, 3, 'Facts, Opinions and Claims', 'వాస్తవాలు, అభిప్రాయాలు, వాదనలు', $p$
-This subject is the school's own course, not an NCERT textbook.
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
-- Tell a fact (can be checked and proven true or false) from an opinion (a personal view, feeling or preference).
-- Recognise a claim: a statement someone wants us to believe, which may or may not be backed by evidence.
-- Spot words that signal opinions: best, worst, beautiful, boring, should, I feel, I think.
-- Understand that opinions are not wrong, but strong opinions still need good reasons.
+- Tell a fact (can be checked and proved true or false) from an opinion (a personal view or preference).
+- Recognise a claim: a statement someone wants us to believe, with or without evidence.
+- Spot opinion words: best, worst, beautiful, boring, should, I feel.
+- Understand that a false statement can still be a "fact-type" statement: it can be checked, and it turns out wrong.
 
 ## Key ideas to teach
-1. A fact can be checked: "The Godavari is the second longest river in India." We can look it up in a trusted atlas.
-2. An opinion is a personal view: "The Godavari is the most beautiful river." Others may disagree, and both can be fair.
-3. Some sentences mix both: "Hyderabad, the capital of Telangana, has the tastiest biryani." The first part is a fact, the second part is an opinion.
-4. A claim is something presented as true. Advertisements, speeches and social media posts are full of claims. We should ask: What is the evidence?
-5. A reasoned opinion is better than a bare opinion. "I think we should plant more trees in our school, because the playground gets very hot and trees give shade" is stronger than "Trees are good."
+1. Fact: "The Taj Mahal was built in Agra on the orders of Shah Jahan." It can be checked in history books. Opinion: "The Taj Mahal is the most beautiful building in the world." People may fairly disagree.
+2. Mixed sentences: "Hyderabad, the capital of Telangana, has the tastiest biryani." First part fact, second part opinion.
+3. Checkable is not the same as true. "Lightning never strikes the same place twice" is a fact-type statement, and it is false: tall buildings are struck many times a year.
+4. A reasoned opinion is stronger than a bare one: "We should plant trees in the playground because the shade keeps it cooler" beats "Trees are nice."
 
-## Everyday Indian examples to use
-- Advertisement: "India's No. 1 health drink!" Number one by what measure? Who measured it?
-- Cricket talk: "Our team scored 320 runs" (fact) versus "Our team is unbeatable" (opinion).
+## Practise it on your subjects and GK
+- Science: sort these. "Water boils at 100 °C at sea level." (fact) "Science is the most interesting subject." (opinion) "Goldfish remember things for only three seconds." (fact-type, but false: experiments show they remember for months)
+- Maths: "Every even number greater than 2 is the sum of two primes." This is a claim mathematicians believe but have not yet proved for all numbers. How is that different from a fact?
+- Social Science: "Ashoka was the greatest ruler in Indian history." Fact or opinion? What facts would someone use to support it?
+- English: in a newspaper article or a poem, underline facts in one colour and opinions in another.
+- GK: advertisements: "India's No. 1 brand!" Number one by what measure, and who measured it?
 
 ## Activity to do together
-Give eight sentences from daily life (weather, cricket, food, school, advertisements). The student marks each as Fact, Opinion or Mixed, and for each fact says how it could be checked.
+Give ten mixed sentences from Science, History, Geography, sport and advertisements. The student marks each Fact, Opinion or Mixed, and says how each fact could be checked.
 
 ## Mistake students often make
-Thinking that something is a fact just because it is written in a confident way, printed, or said by many people. A fact is about whether it can be checked, not how confidently it is said.
+Believing a sentence is a fact because it sounds confident, is printed, or is repeated often. A fact is about whether it can be checked, not how loudly it is said.
 $p$),
 
-  ('c7a1e5d2-0004-4c8e-9a61-0d2f8b7e5c13', s, null, 4, 'Who Says So? Checking Sources and Forwards', 'ఎవరు చెప్పారు? సమాచార మూలాలను పరీక్షించడం', $p$
-This subject is the school's own course, not an NCERT textbook.
+  ('c7a1e5d2-0004-4c8e-9a61-0d2f8b7e5c13', s, null, 4, 'Who Says So? Checking Sources', 'ఎవరు చెప్పారు? సమాచార మూలాలను పరీక్షించడం', $p$
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
-- Ask "Who says so, and how do they know?" about any piece of information.
-- Judge whether a source is trustworthy: is it an expert, is it first-hand, does it have a reason to mislead?
-- Recognise the warning signs of a false message or forward.
-- Know simple steps to check before believing or sharing, and to ask a trusted adult when unsure.
+- Ask "Who says so, and how do they know?" about any information.
+- Tell a primary source (made at the time, by someone who was there) from a secondary source (written later, using other sources), as historians do.
+- Judge whether a source is trustworthy: expert or not, first-hand or not, any reason to mislead?
+- Recognise the warning signs of a false message, and check before believing or sharing.
 
 ## Key ideas to teach
-1. Every piece of information comes from somewhere: a person, a book, a website, a video. That is its source.
-2. Good sources: people who saw it themselves (first-hand), experts in that subject, official bodies (for example the India Meteorological Department for weather, or the school office for exam dates), and well-known textbooks.
-3. Ask whether the source gains something if we believe it. A company selling a product will praise it.
-4. Warning signs of a false forward: no name of who wrote it, "Forward this to 10 people", lots of capital letters and exclamation marks, a shocking claim, "the media is hiding this", an old photo used for a new event.
-5. Check before sharing: Is it reported by more than one reliable source? Is the date right? Ask a parent or teacher. If unsure, do not forward. Sharing false news can hurt real people.
+1. Historians work like detectives with sources. Ashoka's rock edicts are primary sources: his own words, carved in stone. For a long time nobody could read their Brahmi script, until James Prinsep deciphered it in 1837. A modern textbook chapter on Ashoka is a secondary source.
+2. Every source has a point of view. Foreign travellers such as Megasthenes (from Greece) and Xuanzang (from China) left valuable accounts of India, but they saw it as visitors and sometimes misunderstood what they saw.
+3. Good sources today: experts in that field, official bodies (the India Meteorological Department for weather, ISRO for space missions, the school office for exam dates) and well-known textbooks.
+4. Warning signs of a false forward: no author, "forward to 10 people", shocking claims, lots of capital letters, an old photo used for a new event. In 2016 a message claimed the new 2000 rupee note had a GPS chip inside. It was false, but many people forwarded it.
 
-## Everyday Indian examples to use
-- In 2016 a message spread that the new 2000 rupee note had a GPS chip inside it. It was not true, but many people believed and forwarded it. Ask: what could people have checked?
-- A message says "School is closed tomorrow due to heavy rain!" Who should we check with? (The school's official message or the class teacher.)
+## Practise it on your subjects and GK
+- Social Science: for the Revolt of 1857, which tells us more about how ordinary soldiers felt: a letter written by a soldier at the time, or a British officer's report? What might each leave out?
+- Science: a video says "This drink cures every illness." Who made it? Is the speaker a doctor? Is the result tested? (Health questions always go to a doctor or a trusted adult.)
+- GK: a message says "School is closed tomorrow due to rain!" Who is the right source to check with?
+- English: compare a news report with an opinion column on the same topic. Which one tells you its sources?
 
 ## Activity to do together
-Show three made-up forwards (one obviously false, one true and official-looking, one unclear). The student lists the warning signs in each and decides: believe, check first, or ignore.
+Show three made-up pieces of information (one clearly false forward, one official notice, one unclear). The student lists warning signs and decides: believe, check first, or ignore.
 
 ## Mistake students often make
-Believing something because a relative or friend sent it. The person who forwards a message is usually not its source; they may have been fooled too. Be kind but careful.
+Trusting a message because a friend or relative sent it. The sender is usually not the source and may have been fooled too.
 $p$),
 
   ('c7a1e5d2-0005-4c8e-9a61-0d2f8b7e5c13', s, null, 5, 'Spotting Hidden Assumptions', 'దాగి ఉన్న ఊహలను గుర్తించడం', $p$
-This subject is the school's own course, not an NCERT textbook.
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
-- Explain what an assumption is: something we take for granted as true without saying or checking it.
-- Find the unstated assumption behind an argument or decision.
-- Understand that assumptions are not always wrong, but they should be noticed and checked.
-- Notice assumptions about people (stereotypes) and why they are unfair.
+- Explain an assumption: something taken for granted without saying or checking it.
+- Find the hidden assumption behind an argument, a rule or a decision.
+- Understand that assumptions are not always wrong, but they should be noticed and tested.
+- Notice assumptions about groups of people (stereotypes) and why they are unfair.
 
 ## Key ideas to teach
-1. Every argument has a visible part (what is said) and a hidden part (what is assumed). Like an iceberg, the hidden part is often bigger.
-2. Example: "Priya scored 98 in maths, so she must be good at science too." Hidden assumption: being good at maths means being good at science. Is that always true?
-3. Example: "This coaching centre is the best because it is the most expensive." Hidden assumption: higher price means better quality.
-4. A simple test: ask "What must be true for this to make sense?" The answer is the assumption.
-5. Assumptions about groups of people (based on where they come from, their language, whether they are a boy or a girl) are called stereotypes. They are unfair because each person is different. Keep this part gentle and respectful.
+1. Like an iceberg, an argument has a visible part (what is said) and a bigger hidden part (what is assumed).
+2. A simple test: ask "What must be true for this to make sense?" The answer is the assumption.
+3. Science moves forward when someone questions an assumption. People once assumed plants get their food from the soil. About 400 years ago Jan van Helmont grew a willow tree in a weighed pot of soil for five years: the tree gained a lot of weight while the soil lost very little. The food had to come from somewhere else (today we know: air, water and sunlight, through photosynthesis).
+4. Stereotypes are assumptions about people because of their region, language, or whether they are a boy or a girl. Each person is different. Keep this part gentle and respectful.
 
-## Everyday Indian examples to use
-- "Let us leave at 9 to reach the station by 9:30." Assumption: there will be no traffic jam.
-- "My friend did not reply to my message, so she must be angry with me." Assumption: she has seen the message and chose not to reply. Maybe her phone is off.
+## Practise it on your subjects and GK
+- Maths: "A number's square is always bigger than the number." Hidden assumption: the number is bigger than 1. Test with 1/2 and with 1.
+- Maths: dots on a circle joined by lines make 1, 2, 4, 8, 16 regions. Most people assume the next is 32. It is actually 31. Spotting a pattern is not the same as proving it.
+- Science: "It is cold in winter because the Earth is farther from the Sun." Hidden assumption: distance causes seasons. Actually the tilt of the Earth's axis does; the Earth is closest to the Sun in early January.
+- Social Science: "A country with more factories is a better place to live." What is being assumed about what makes life good?
+- English: in a story, a character assumes a stranger is a thief. What clues made them assume it, and were they right?
 
 ## Activity to do together
-Give five short arguments. For each, the student writes the hidden assumption and then says one way to check whether it is true.
+Give five short arguments from different subjects. For each, the student writes the hidden assumption and one way to test it.
 
 ## Mistake students often make
-Thinking that finding an assumption proves the argument wrong. It does not; it only shows what needs to be checked. Many assumptions turn out to be reasonable.
+Thinking that finding an assumption proves the argument wrong. It only shows what needs checking; many assumptions turn out to be reasonable.
 $p$),
 
   ('c7a1e5d2-0006-4c8e-9a61-0d2f8b7e5c13', s, null, 6, 'Cause and Effect', 'కారణం మరియు ఫలితం', $p$
-This subject is the school's own course, not an NCERT textbook.
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
 - Explain cause (why something happens) and effect (what happens because of it).
-- Understand that one effect can have many causes, and one cause can have many effects.
-- Understand that two things happening together does not prove that one causes the other (correlation is not causation).
-- Recognise "it happened after, so it happened because" thinking, and look for other explanations.
+- Understand that one effect can have many causes, and one cause many effects.
+- Understand that two things happening together does not prove one causes the other.
+- Know how a fair test (change one thing, keep the rest the same) finds real causes.
 
 ## Key ideas to teach
-1. Cause and effect links events: heavy rain (cause) leads to flooded roads (effect). Science, history and daily life are full of these chains.
-2. Chains of causes: deforestation leads to soil erosion, which leads to silt in rivers, which leads to floods.
-3. Many causes: a student's exam result depends on study time, sleep, health, understanding of the topic and even the questions asked.
-4. Together is not the same as because: ice cream sales and cases of sunburn both go up in summer. Ice cream does not cause sunburn; hot sunny weather causes both. This "hidden third cause" is very common.
-5. "After, so because": "I wore my lucky pen and got good marks, so the pen brought me marks." The real cause is more likely the studying. Look for a better explanation and test it.
-6. A fair test (as in science): change one thing at a time and keep everything else the same.
+1. Chains of causes: cutting forests leads to soil erosion, silt in rivers, and floods.
+2. Many causes: big historical events rarely have one cause. The Revolt of 1857 had political, economic, religious and military causes together.
+3. A wrong cause can look right for centuries. Malaria was blamed on "bad air" (that is what "mal aria" means in Italian). In 1897, working in Secunderabad, Ronald Ross showed that mosquitoes carry the malaria parasite, and won the Nobel Prize in 1902.
+4. Together is not because: ice cream sales and sunburn both rise in summer, but ice cream does not cause sunburn. Hot, sunny weather causes both. Look for the hidden third cause.
+5. Fair test: in 1747 James Lind gave sailors with scurvy different treatments while keeping everything else the same. Only those given oranges and lemons got better. Today we know the cause is lack of vitamin C.
 
-## Everyday Indian examples to use
-- More umbrellas are sold in the monsoon and more people get colds in the monsoon. Do umbrellas cause colds?
-- A farmer's crop grew better after a new fertiliser. What else could have changed that year (rain, seeds, sunlight)?
+## Practise it on your subjects and GK
+- Science: why do iron gates rust faster near the sea? Name the cause and design a fair test.
+- Social Science: what were the causes and effects of the Salt Satyagraha (1930)? Draw them as a chain.
+- Geography: why does the monsoon bring rain to India? Trace the chain from heating of land to moist winds to rain.
+- Maths: in a class, students with more books at home score higher marks. Does buying books cause higher marks, or could something else explain both?
+- GK: "I wore my lucky pen and got full marks." What is a better explanation, and how could we test it?
 
 ## Activity to do together
-Give four pairs of things that happen together. For each, the student decides: does one cause the other, is there a hidden third cause, or is it just chance? Then design a fair test for one of them.
+Give four pairs of things that happen together. The student decides: real cause, hidden third cause, or just chance, and designs a fair test for one.
 
 ## Mistake students often make
-Jumping to the first cause that comes to mind, or believing one single cause explains a big event. Encourage asking "What else could have caused this?"
+Jumping to the first cause that comes to mind, or believing one cause explains a big event. Always ask "What else could have caused this?"
 $p$),
 
   ('c7a1e5d2-0007-4c8e-9a61-0d2f8b7e5c13', s, null, 7, 'Traps in Reasoning', 'తర్కంలో ఉచ్చులు', $p$
-This subject is the school's own course, not an NCERT textbook.
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
-- Understand that some arguments sound convincing but have a weak link in their reasoning. These are called fallacies.
-- Recognise six common traps by name and by example.
-- Respond to a weak argument politely by pointing at the gap in reasoning, not by attacking the person.
+- Understand that some arguments sound convincing but have a weak link. These are called fallacies.
+- Recognise six common traps by name and example.
+- Answer a weak argument politely by pointing at the gap, not by attacking the person.
 
 ## Key ideas to teach (one example each, kept age-appropriate)
-1. Everyone is doing it (bandwagon): "All my friends have this game, so it must be good." Popular is not the same as good or true.
-2. Attacking the person instead of the idea: "Don't listen to Arjun's idea for the science fair, he failed in Hindi." His Hindi marks have nothing to do with whether the idea is good.
-3. Only two choices (false choice): "Either you join the cricket team or you are not a sports person." There are many other sports and options.
-4. Hasty generalisation: "I met two rude people from that town, so everyone there is rude." Two people are too few to judge a whole town.
-5. Slippery slope: "If I let you watch TV for ten minutes, you will watch all night, fail your exams and ruin your life." Each step is not certain to follow.
-6. Appeal to the wrong authority: "A famous film star says this shampoo makes you score better in exams." Being famous in films does not make someone an expert on shampoo or exams.
+1. Everyone believes it (bandwagon): for a long time almost everyone believed the Sun goes round the Earth. Popular is not the same as true.
+2. Wrong authority: "A famous cricketer says this app improves your exam marks." Being great at cricket does not make someone an expert on studying. Even a real expert can be wrong outside their field.
+3. Attacking the person: "Don't listen to Arjun's science fair idea, he failed in Hindi." His Hindi marks say nothing about the idea.
+4. Only two choices: "Either you are good at Maths or you are good at languages." Many people are good at both, or neither yet.
+5. Jumping to a rule from too few cases: "2, 3, 5 and 7 are prime, so all odd numbers are prime." Try 9.
+6. Slippery slope: "If we allow mobile phones in the library, soon nobody will read books and the library will close." Each step is not certain to follow.
 
-## Everyday Indian examples to use
-Use advertisements, playground arguments and family conversations, as above. Keep the tone light and friendly.
+## Practise it on your subjects and GK
+- Maths: n × n + n + 41 gives a prime for n = 0, 1, 2 ... all the way to 39. Does that prove it always gives a prime? (Try n = 40.) Many examples are not a proof.
+- Science: "My grandfather never exercised and lived to 95, so exercise is useless." Which trap is this?
+- Social Science: in an election speech, find one trap and say what real reason is missing.
+- English: advertisements and debate speeches are full of these traps. Find two in a debate on "Homework should be banned."
+- GK: "Bulls get angry at the colour red." Many people believe it, but bulls react to the movement of the cloth, not its colour. Which trap made the myth spread?
 
 ## Activity to do together
-"Spot the trap": give six short arguments in random order. The student names the trap in each and rewrites one of them as a fair argument with a real reason.
+"Spot the trap": six short arguments from different subjects in random order. The student names the trap in each, then rewrites one as a fair argument with a real reason.
 
 ## Mistake students often make
-Using these names to "win" arguments or to mock others. The aim is to think better ourselves and to discuss kindly. Also, an argument with a trap may still have a true conclusion; it just has not been supported well.
+Using these names to "win" arguments or mock others. The aim is to think better ourselves. Also, an argument with a trap can still have a true conclusion; it just has not been supported well.
 $p$),
 
   ('c7a1e5d2-0008-4c8e-9a61-0d2f8b7e5c13', s, null, 8, 'Seeing Other Points of View', 'ఇతరుల దృష్టికోణాన్ని చూడటం', $p$
-This subject is the school's own course, not an NCERT textbook.
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
-- Understand that the same situation can look different to different people, because of their position, needs and experiences.
-- Explain someone else's point of view fairly, even when they disagree with it.
-- Listen first, then respond, in a discussion.
+- Understand that the same event can look different to different people, because of their position, needs and experiences.
+- Explain someone else's view fairly, even while disagreeing.
+- Listen first, then respond.
 - Understand that seeing another view is not the same as giving up one's own.
 
 ## Key ideas to teach
-1. The story of the blind men and the elephant: each touched one part and was sure the elephant was like a rope, a wall or a pillar. Each was partly right; none saw the whole.
-2. Where you stand changes what you see: the number 6 seen from the other side of the table looks like 9.
-3. A real issue with many sides: a new road is to be built through a village. The farmer whose field is taken, the shopkeeper who will get more customers, the student who will reach school faster, and the old man who loves the banyan tree that will be cut all see it differently. Walk through each person's view.
-4. The "fair summary" test: before disagreeing with someone, say their view back in a way they would agree with.
-5. Good listening: do not interrupt, ask questions to understand, and notice feelings as well as facts.
+1. The blind men and the elephant: each touched one part and was sure the elephant was like a rope, a wall or a pillar. Each was partly right; none saw the whole.
+2. History is told from points of view. Events of 1857 were long called a "mutiny" in British accounts, while many Indians call it the First War of Independence. The same events, described from two sides.
+3. A real issue with many sides: a dam on a river gives water and electricity to cities and farms downstream, but villages upstream may be flooded and families must move. Walk through each group's view fairly.
+4. The fair summary test: before disagreeing, say the other person's view back in a way they would accept.
 
-## Everyday Indian examples to use
-- A family deciding where to go for the holidays: each member wants something different. How can everyone's view be heard?
-- Should our school have a longer lunch break? The views of students, teachers, the canteen staff and parents.
+## Practise it on your subjects and GK
+- English: retell a story or poem from the point of view of a different character. How does the story change?
+- Social Science: how might a farmer, a factory owner and a city student each see a new highway through farmland?
+- Science: some people want more coal power for cheap electricity; others want solar and wind for cleaner air. What does each side care about? What do they agree on?
+- Maths: two students solve the same problem in different ways and both are right. Why is seeing another method useful?
+- GK: sport. A run-out decision looks clear from one camera angle and doubtful from another. Why do umpires check several angles?
 
 ## Activity to do together
-Take the new road example (or a school example). The student writes two lines from the point of view of three different people, then writes what a fair solution might look like.
+Take the dam example (or a school example). The student writes two lines from three different points of view, then suggests a fair solution.
 
 ## Mistake students often make
-Thinking that the person who speaks loudest or most confidently must be right, or that understanding someone means agreeing with them.
+Thinking the loudest or most confident person must be right, or that understanding someone means agreeing with them.
 $p$),
 
-  ('c7a1e5d2-0009-4c8e-9a61-0d2f8b7e5c13', s, null, 9, 'Solving Everyday Problems', 'రోజువారీ సమస్యల పరిష్కారం', $p$
-This subject is the school's own course, not an NCERT textbook.
+  ('c7a1e5d2-0009-4c8e-9a61-0d2f8b7e5c13', s, null, 9, 'Solving Problems Step by Step', 'సమస్యలను దశలవారీగా పరిష్కరించడం', $p$
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
-- Use a simple five-step method to solve problems: Understand, Ideas, Choose, Act, Review.
+- Use a five-step method: Understand, Ideas, Choose, Act, Review.
 - Break a big problem into smaller parts.
-- Think of more than one possible solution before choosing.
+- Look for a clever pattern instead of doing everything the long way.
 - Learn from a solution that did not work.
 
 ## Key ideas to teach
-1. Understand the problem: what exactly is wrong? Use the 5 Ws (from chapter 2). Many problems are solved just by stating them clearly.
-2. Ideas: list as many possible solutions as you can without judging them yet. Even odd ideas can lead to good ones.
-3. Choose: compare the ideas. Which is possible, safe, cheap and fair to everyone? What could go wrong?
-4. Act: try the chosen solution, with a plan of who does what and by when.
-5. Review: did it work? If not, what did we learn? Go back to step 1 or 2. Failure is information.
-6. Break big problems into small ones: "My room is always messy" becomes books, clothes and school bag, each with a simple fix.
+1. Understand: what exactly is the problem, what is given, and what is asked? Many word problems are solved just by reading them carefully.
+2. Ideas: list several possible approaches before judging any.
+3. Choose and Act: pick the most promising approach and carry it out step by step.
+4. Review: did it work? Check the answer makes sense. If not, learn and try again.
+5. Look for patterns: a famous story says young Gauss was asked to add 1 to 100. He paired 1 + 100, 2 + 99, 3 + 98 ... 50 pairs of 101, so the total is 5,050.
+6. Failure is information. Chandrayaan-2's lander crashed in 2019. ISRO studied what went wrong, improved the design, and Chandrayaan-3 landed safely near the Moon's south pole on 23 August 2023, a first for any country.
 
-## Everyday Indian examples to use
-- The class water filter has a long queue every break. Walk through all five steps (for example a second filter, staggered breaks by section, students bringing bottles from home).
-- A student cannot finish homework on time. Break it down: is it too much work, too many distractions, or not understanding the topic?
-- Our colony has a lot of plastic waste. What small steps could children take?
+## Practise it on your subjects and GK
+- Maths: a farmer has hens and cows, 20 heads and 56 legs. How many of each? Try guess-and-check, then a smarter method (if all 20 were hens, there would be 40 legs; each cow adds 2 more).
+- Science: a plant in the classroom is wilting. Use the five steps to find out why (water, light, pot, pests) with a fair test.
+- Social Science: the class water filter always has a long queue at break. Plan a solution the way a town plans water supply.
+- English: writing an essay is a big problem. Break it into ideas, outline, paragraphs and checking.
+- GK: Mangalyaan reached Mars orbit on India's first attempt in 2014, at a very low cost. What kinds of problems do you think the team had to solve?
 
 ## Activity to do together
-The student picks a real small problem from their own day (with the tutor's help), and writes one line for each of the five steps.
+The student picks one problem (a Maths puzzle or a small everyday problem) and writes one line for each of the five steps.
 
 ## Mistake students often make
-Jumping straight to the first solution without understanding the problem, or giving up after the first try. Remind them of the Review step.
+Jumping to the first idea without understanding the problem, or giving up after one try. Remind them of the Review step.
 $p$),
 
   ('c7a1e5d2-0010-4c8e-9a61-0d2f8b7e5c13', s, null, 10, 'Making Good Decisions', 'మంచి నిర్ణయాలు తీసుకోవడం', $p$
-This subject is the school's own course, not an NCERT textbook.
+This subject is the school's own course, not an NCERT textbook. Each chapter teaches one thinking skill and practises it on examples from the student's school subjects (Maths, Science, Social Science, English) and general knowledge (GK). Keep every fact accurate and at a Grade 8 level.
 
 ## What the student should be able to do after this chapter
-- Understand that a good decision is one made carefully with the information available, even if the result is not always perfect.
-- Use simple tools: a pros-and-cons list, and asking "What happens next, and after that?"
-- Notice how feelings, hurry and pressure from friends can affect decisions.
-- Know when a decision is big enough to involve a parent or teacher.
+- Understand that a good decision is made carefully with the information available, even if the result is not always perfect.
+- Use simple tools: a weighted pros-and-cons table, and asking "What happens next, and after that?"
+- Understand opportunity cost: choosing one thing means giving up another.
+- Notice how hurry, strong feelings and pressure from friends affect decisions, and know when to involve a parent or teacher.
 
 ## Key ideas to teach
-1. Pros and cons: list the good and bad points of each choice. Some points matter more than others, so give them weight.
-2. Think ahead: "If I choose this, what happens next week? Next year?" Example: spending all pocket money on snacks today versus saving for a cricket bat.
-3. Opportunity cost: choosing one thing means giving up another. An hour of mobile games is an hour not spent on a hobby, sleep or friends.
-4. Feelings and hurry: decisions made when very angry, tired or rushed are often poor. Pausing and "sleeping on it" helps.
-5. Peer pressure: friends may push us to do things. A good thinker asks "Is this my choice, or am I doing it only because others are?" Saying no politely is a skill.
-6. Big decisions (about safety, health, money, or anything that worries you) should always be talked over with a parent or a trusted teacher.
+1. Pros and cons with weights: not every point matters equally. Give each a weight from 1 to 3 and add up.
+2. Think ahead: what happens next week, next year?
+3. Opportunity cost (an idea from Economics): an hour of mobile games is an hour not spent on sleep, a hobby or friends.
+4. Decisions need good information. Before a cyclone, officials decide whether to move people to safety using weather forecasts. Better forecasts and early evacuation have saved many lives on India's eastern coast in recent years.
+5. Peer pressure: ask "Is this my choice, or am I doing it only because others are?" Saying no politely is a skill.
+6. Big decisions (safety, health, money, or anything that worries you) should always be talked over with a parent or a trusted teacher.
 
-## Everyday Indian examples to use
-- Choosing between joining the school drama club and the science club, which meet at the same time.
-- Deciding how to spend 500 rupees received as a birthday gift.
-- A friend asks to copy your homework. What are the choices, and what happens after each?
+## Practise it on your subjects and GK
+- Maths: a 1-litre pack costs 60 rupees and a 500 ml pack costs 32 rupees. Which is the better buy, and when might the smaller pack still be the better choice?
+- Science: choosing a light bulb. An LED costs more today but uses much less electricity and lasts longer. Work out which is cheaper over a year.
+- Social Science: a village council has money for either a new school room or a new road. List the pros and cons for different people.
+- English: in a story you have read, a character makes a choice. Was it a good decision with what they knew at the time?
+- GK: elections are decisions made by millions of people. What information should a voter look for before deciding?
 
 ## Activity to do together
-The student makes a pros-and-cons table for one of the examples, gives each point a weight from 1 to 3, and decides. Then the tutor asks what new information could change the decision.
+The student makes a weighted pros-and-cons table for one example, decides, and then the tutor asks what new information could change the decision.
 
 ## Mistake students often make
 Judging a decision only by how it turned out. A careful decision can have bad luck, and a careless one can be lucky. Judge the thinking, and learn from both.
