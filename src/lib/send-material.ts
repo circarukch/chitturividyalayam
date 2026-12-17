@@ -70,6 +70,10 @@ export async function sendFile(input: { gradeId: string; chapterId: string; file
   }
   if (!stored) {
     console.error("Upload failed", problems);
+    if (problems.some((p) => p.includes("(413)")))
+      return {
+        error: `This file (${(file.size / 1024 / 1024).toFixed(1)} MB) is bigger than the storage area for chapter files takes right now. The limit needs raising in Supabase first, or upload a smaller file. (Details: ${problems.join("; ")})`,
+      };
     return { error: `The file didn't upload. Please try again. If it keeps happening, send us a screenshot of this message. (Details: ${problems.join("; ")})` };
   }
 
