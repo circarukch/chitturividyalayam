@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { chapterNumberLabel } from "@/lib/chapter-label";
 import { getChapter, getSubject } from "@/lib/curriculum";
 import { createClient, getProfile } from "@/lib/supabase/server";
+import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -64,6 +65,18 @@ export async function prepareChapter(input: {
   return { chapterId: data.id };
 }
 
+/** The largest file the "materials" storage area takes right now, in bytes (null when unknown or unlimited). */
+async function bucketLimit(): Promise<number | null> {
+  if (!isServiceConfigured) return null;
+  try {
+    const { data } = await createServiceClient().storage.getBucket("materials");
+    const n = Number(data?.file_size_limit);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Step 1 of an upload: an admin gets a one-time link to send the file straight to storage. */
 export async function startUpload({ gradeId, chapterId, fileName, size }: Upload): Promise<UploadTicket> {
   const me = await getProfile();
@@ -71,6 +84,13 @@ export async function startUpload({ gradeId, chapterId, fileName, size }: Upload
   const wrong = await checkPlace(gradeId, chapterId);
   if (wrong) return { error: wrong };
   if (!size || size > MAX_BYTES) return { error: "Files can be up to 50 MB." };
+  const limit = await bucketLimit();
+  if (limit && size > limit) {
+    const mb = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
+    return {
+      error: `This file is ${mb(size)}, but the storage area for chapter files only takes files up to ${mb(limit)} right now. The limit needs raising in Supabase first (see launch/raise-upload-limit.sql), or upload a smaller file.`,
+    };
+  }
 
   const safe = fileName.normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/-+/g, "-").slice(-80) || "file";
   // Files are filed by grade, then chapter.
