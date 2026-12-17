@@ -30,8 +30,8 @@ begin
     'profiles', 'parent_consents',
     'grades', 'subjects', 'chapters', 'materials',
     'tutors', 'lessons', 'tutor_questions',
-    'teaching_plans', 'planning_messages', 'lesson_notes',
-    'ai_usage', 'ai_credits', 'usage_settings'
+    'teaching_plans', 'planning_messages', 'lesson_notes'
+    -- Not ai_usage, ai_credits or usage_settings: Usage & costs is for admins only (see 0015).
   ] loop
     execute format('drop policy if exists "Principal and teachers read (view only)" on public.%I', t);
     execute format(

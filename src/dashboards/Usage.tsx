@@ -3,7 +3,7 @@ import { deleteCredit, saveCredit, saveRate } from "@/app/actions/usage";
 import { Field, input, Notice, primaryBtn } from "@/components/admin-ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { LANG_NAME_EN, isLang } from "@/lib/tutors";
-import { requireDashboard, type DashMode, type SearchParams } from "@/lib/dashboard";
+import { requireDashboard, type SearchParams } from "@/lib/dashboard";
 import { CLAUDE_PRICES, VOICE_INR_PER_CHAR } from "@/lib/usage/pricing";
 import {
   ACTIVITY_LABEL,
@@ -343,7 +343,8 @@ function suggestions(rows: UsageRow[], rate: number, names: Awaited<ReturnType<t
   return out;
 }
 
-export async function Usage({ mode, searchParams }: { mode: DashMode; searchParams: SearchParams }) {
+/** Admins only (the owner's choice): the Principal and Teachers have no Usage & costs tab, and the database won't let them read it. */
+export async function Usage({ mode, searchParams }: { mode: "admin"; searchParams: SearchParams }) {
   const { base, readOnly } = await requireDashboard(mode);
   const params = await searchParams;
   const period: Period = isPeriod(params.period) ? params.period : "30";
