@@ -9,7 +9,7 @@ const LINKS = [
   { href: "/curriculum", label: "Subjects & Chapters" },
   { href: "/tutors", label: "Tutors" },
   { href: "/protocol", label: "Tutor Protocol" },
-  { href: "/usage", label: "Usage & costs" },
+  { href: "/usage", label: "Usage & costs", adminOnly: true },
   { href: "/view-as", label: "View as", adminOnly: true },
 ] as const;
 
@@ -26,7 +26,7 @@ function Label({ text }: { text: string }) {
 
 /**
  * The dashboard tabs. Admins see them under /admin; the Principal and Teachers see the same tabs (view only)
- * under /principal or /teacher, without View as.
+ * under /principal or /teacher, without Usage & costs and View as (admins only).
  */
 export function AdminNav({ base = "/admin", readOnly = false }: { base?: string; readOnly?: boolean }) {
   const links = LINKS.filter((l) => !readOnly || !("adminOnly" in l)).map((l) => ({ href: `${base}${l.href}`, label: l.label }));

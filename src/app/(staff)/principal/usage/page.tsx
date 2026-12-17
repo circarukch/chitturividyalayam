@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { Usage } from "@/dashboards/Usage";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Usage & costs · Principal" };
-
-export default function Page({ searchParams }: PageProps<"/principal/usage">) {
-  return <Usage mode="principal" searchParams={searchParams} />;
+/** Usage & costs is for admins only, so an old link here goes to the dashboard's first tab. */
+export default function Page() {
+  redirect("/principal");
 }
