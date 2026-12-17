@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getGrade } from "@/lib/curriculum";
 import { canLearn } from "@/lib/access";
-import { showAdminTools } from "@/lib/view-as";
+import { showAdminTools, viewedFor } from "@/lib/view-as";
+import { allGrades, gradeAccess } from "@/lib/grade-access";
+import { AskForAnotherGrade } from "@/components/GradeForms";
+import { Notice } from "@/components/admin-ui";
 import { requireProfile } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { startLesson } from "@/app/actions/tutors";
@@ -16,11 +19,27 @@ export async function generateMetadata({ params }: PageProps<"/grade/[gradeId]">
 }
 
 /** Step 2 after logging in: the chosen grade's subjects, each opening to show its chapters. */
-export default async function GradePage({ params }: PageProps<"/grade/[gradeId]">) {
+export default async function GradePage({ params, searchParams }: PageProps<"/grade/[gradeId]">) {
   const me = await requireProfile(canLearn);
   const admin = await showAdminTools(me);
   const [grade, { tutor: current, tutors }, jar] = await Promise.all([getGrade((await params).gradeId), myTutor(me), cookies()]);
   if (!grade) notFound();
+  // Students (and an admin previewing one student) only open their own grade and the extra grades the school agreed to.
+  // The database hides the rest anyway; this explains it instead of showing an empty page.
+  const viewed = me.role === "admin" ? (await viewedFor("student", me)).person : me;
+  const access = viewed?.role === "student" ? await gradeAccess(viewed.id) : null;
+  if (access && !access.currentId) redirect("/home");
+  if (access && !access.open.includes(grade.id)) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-8">
+        <Link href="/home" className="text-sm text-brand hover:underline">← Back to your grade</Link>
+        <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{grade.name} isn&rsquo;t open for you yet</h1>
+        <p className="mt-2 text-slate-600">You can ask the school for it below. Once they agree, it appears with your grade.</p>
+        <Notice msg={(await searchParams).msg} />
+        <AskForAnotherGrade grades={await allGrades()} access={access} back={`/grade/${grade.id}`} preview={me.role === "admin"} heading="Ask for this grade" preselect={grade.id} />
+      </main>
+    );
+  }
   const lastLang = jar.get(LANG_COOKIE)?.value;
   const lang = isLang(lastLang) ? lastLang : "en";
   const select = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand focus:outline-none";

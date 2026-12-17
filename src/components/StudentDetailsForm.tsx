@@ -16,7 +16,12 @@ export function StudentDetailsForm({
   idName,
   editing,
   signUpEmail,
+  grades,
+  gradeId,
 }: {
+  /** The grades to choose the current grade from, and the one already chosen. */
+  grades: { id: string; name: string; board: string }[];
+  gradeId?: string | null;
   /** The email the account was created with. It must be the student's or the parent's email. */
   signUpEmail: string;
   initial?: Partial<DetailsInput>;
@@ -32,6 +37,8 @@ export function StudentDetailsForm({
     if ("error" in checked) return setStatus(checked);
     const emailProblem = signUpEmailRule(signUpEmail, checked.values.student_email || null, checked.values.parent_email);
     if (emailProblem) return setStatus({ error: emailProblem });
+    const grade = String(fd.get("current_grade_id") ?? "");
+    if (!grade) return setStatus({ error: "Please choose the student's current grade." });
     const file = fd.get("school_id");
     const picked = file instanceof File && file.size > 0 ? file : null;
     if (!picked && !idName) return setStatus({ error: "Please add a photo or PDF of the school ID card." });
@@ -51,7 +58,7 @@ export function StudentDetailsForm({
     }
 
     setStatus({ busy: "Saving…" });
-    const saved = await saveMyDetails({ ...checked.values, ...upload });
+    const saved = await saveMyDetails({ ...checked.values, ...upload, current_grade_id: grade });
     if (saved.error) return setStatus({ error: saved.error });
     router.replace("/pending");
     router.refresh();
@@ -86,6 +93,16 @@ export function StudentDetailsForm({
           />
         </label>
       ))}
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium">Current grade</span>
+        <span className="mb-1 block text-sm text-slate-600">The student sees this grade&rsquo;s lessons. They can ask the school for other grades later.</span>
+        <select name="current_grade_id" required defaultValue={gradeId ?? ""} disabled={busy} className={`${field} bg-white`}>
+          <option value="" disabled>Choose the grade</option>
+          {grades.map((g) => (
+            <option key={g.id} value={g.id}>{g.name}{g.board ? ` (${g.board})` : ""}</option>
+          ))}
+        </select>
+      </label>
       <label className="block">
         <span className="mb-1 block text-sm font-medium">Current school ID card (photo or PDF, up to 10 MB)</span>
         {idName && (
