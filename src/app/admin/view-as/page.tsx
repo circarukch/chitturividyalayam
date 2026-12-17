@@ -20,14 +20,14 @@ const CARDS: { role: ViewRole; title: string; text: string; anyone: string; pick
   {
     role: "teacher",
     title: "Teacher dashboard",
-    text: "For real teachers. Being prepared: their tools will be added here.",
+    text: "For real teachers. Every admin tab, view only: nothing to add, change or delete.",
     anyone: "Any teacher",
     pick: "Or a particular teacher",
   },
   {
     role: "principal",
     title: "Principal dashboard",
-    text: "For the principal. Being prepared: their tools will be added here.",
+    text: "For the principal. Every admin tab, view only: nothing to add, change or delete.",
     anyone: "Any principal",
     pick: "Or a particular principal",
   },

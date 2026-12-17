@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { canLearn } from "@/lib/access";
+import { isStaffViewer } from "@/lib/dashboard";
 import { createClient, getProfile } from "@/lib/supabase/server";
 
 /** Opens a material through a short-lived private link, after checking who is asking. */
@@ -7,7 +8,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/mater
   const { id } = await params;
   const home = new URL("/", request.url);
   const me = await getProfile();
-  if (!me || !canLearn(me)) return NextResponse.redirect(home);
+  // The Principal and Teachers may open files too (view only).
+  if (!me || !(canLearn(me) || isStaffViewer(me))) return NextResponse.redirect(home);
 
   const supabase = await createClient();
   const { data: material } = await supabase.from("materials").select("file_path, file_name").eq("id", id).maybeSingle();

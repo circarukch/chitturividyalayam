@@ -4,18 +4,18 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/admin", label: "Student sign-ups" },
-  { href: "/admin/staff", label: "Staff & Roles" },
-  { href: "/admin/curriculum", label: "Subjects & Chapters" },
-  { href: "/admin/tutors", label: "Tutors" },
-  { href: "/admin/protocol", label: "Tutor Protocol" },
-  { href: "/admin/usage", label: "Usage & costs" },
-  { href: "/admin/view-as", label: "View as" },
+  { href: "", label: "Student sign-ups" },
+  { href: "/staff", label: "Staff & Roles" },
+  { href: "/curriculum", label: "Subjects & Chapters" },
+  { href: "/tutors", label: "Tutors" },
+  { href: "/protocol", label: "Tutor Protocol" },
+  { href: "/usage", label: "Usage & costs" },
+  { href: "/view-as", label: "View as", adminOnly: true },
 ] as const;
 
 /** Which tab the page belongs to: the longest tab address the current page starts with. */
-function currentTab(path: string) {
-  return [...LINKS].reverse().find((l) => path === l.href || path.startsWith(`${l.href}/`))?.href ?? "/admin";
+function currentTab(path: string, links: { href: string }[]) {
+  return [...links].reverse().find((l) => path === l.href || path.startsWith(`${l.href}/`))?.href ?? links[0].href;
 }
 
 /** Fades the tab the moment it's pressed, while its page loads. */
@@ -24,12 +24,17 @@ function Label({ text }: { text: string }) {
   return <span className={pending ? "opacity-50" : undefined}>{text}</span>;
 }
 
-export function AdminNav() {
-  const current = currentTab(usePathname());
+/**
+ * The dashboard tabs. Admins see them under /admin; the Principal and Teachers see the same tabs (view only)
+ * under /principal or /teacher, without View as.
+ */
+export function AdminNav({ base = "/admin", readOnly = false }: { base?: string; readOnly?: boolean }) {
+  const links = LINKS.filter((l) => !readOnly || !("adminOnly" in l)).map((l) => ({ href: `${base}${l.href}`, label: l.label }));
+  const current = currentTab(usePathname(), links);
   return (
-    <nav aria-label="Admin sections" className="border-b border-slate-200 bg-white">
+    <nav aria-label="Dashboard sections" className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-5xl gap-6 overflow-x-auto px-4">
-        {LINKS.map((l) => (
+        {links.map((l) => (
           <Link
             key={l.href}
             href={l.href}

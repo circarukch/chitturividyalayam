@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, getProfile } from "@/lib/supabase/server";
+import { isStaffViewer } from "@/lib/dashboard";
 
-/** Opens a school ID card through a short-lived private link: for admins, or the student who uploaded it. */
+/** Opens a school ID card through a short-lived private link: for admins, the Principal and Teachers (view only), or the student who uploaded it. */
 export async function GET(request: NextRequest, { params }: RouteContext<"/school-id/[userId]">) {
   const { userId } = await params;
   const me = await getProfile();
-  if (!me || (me.role !== "admin" && me.id !== userId)) return NextResponse.redirect(new URL("/", request.url));
+  if (!me || (me.role !== "admin" && !isStaffViewer(me) && me.id !== userId)) return NextResponse.redirect(new URL("/", request.url));
 
   const supabase = await createClient();
   const { data: student } = await supabase.from("profiles").select("school_id_path").eq("id", userId).maybeSingle();

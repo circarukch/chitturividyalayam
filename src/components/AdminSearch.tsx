@@ -6,12 +6,12 @@ import { input } from "./admin-ui";
 import { Spinner } from "./PageLoading";
 
 /** The Student sign-ups search bar. It shows "Searching…" straight away while the results load. */
-export function AdminSearch({ query, tab }: { query: string; tab: string }) {
+export function AdminSearch({ query, tab, base = "/admin" }: { query: string; tab: string; base?: string }) {
   const router = useRouter();
   const [searching, startSearch] = useTransition();
   return (
     <form
-      action="/admin"
+      action={base}
       role="search"
       className="mt-4 flex gap-2"
       onSubmit={(e) => {
@@ -20,7 +20,7 @@ export function AdminSearch({ query, tab }: { query: string; tab: string }) {
         if (tab !== "pending") params.set("tab", tab);
         const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
         if (q) params.set("q", q);
-        startSearch(() => router.push(params.size ? `/admin?${params}` : "/admin"));
+        startSearch(() => router.push(params.size ? `${base}?${params}` : base));
       }}
     >
       {tab !== "pending" && <input type="hidden" name="tab" value={tab} />}

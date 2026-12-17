@@ -3,8 +3,8 @@ import { deleteMaterial, renameMaterial } from "@/app/actions/materials";
 import { dangerBtn, ghostBtn, input, primaryBtn } from "@/components/admin-ui";
 import { fileIcon, fileSize, type Material } from "@/lib/materials";
 
-/** A chapter's uploaded files, each with rename and delete for admins. */
-export function MaterialList({ items }: { items: Material[] }) {
+/** A chapter's uploaded files, each with rename and delete for admins (left out when read-only). */
+export function MaterialList({ items, readOnly = false }: { items: Material[]; readOnly?: boolean }) {
   if (!items.length) return <p className="text-sm text-slate-500">No files yet.</p>;
   return (
     <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
@@ -19,6 +19,7 @@ export function MaterialList({ items }: { items: Material[] }) {
               </span>
             </a>
           </div>
+          {!readOnly && (
           <details className="mt-2">
             <summary className={`inline-block ${ghostBtn}`}>Rename or delete</summary>
             <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-4">
@@ -33,6 +34,7 @@ export function MaterialList({ items }: { items: Material[] }) {
               </form>
             </div>
           </details>
+          )}
         </li>
       ))}
     </ul>
