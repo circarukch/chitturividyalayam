@@ -83,8 +83,8 @@ export function UploadMaterialForm({
     // Without a title, the file is named after its chapter.
     const chapterName = newChapter?.title_en ?? existing?.label.split(": ").slice(1).join(": ") ?? "";
     const title = str("title") || chapterName || file.name;
-    const sent = await sendFile({ gradeId, chapterId, file, title }).catch(() => ({
-      error: "The file didn't upload. Check your connection and try again.",
+    const sent = await sendFile({ gradeId, chapterId, file, title }).catch((e) => ({
+      error: `The file didn't upload. Please try again. (Details: ${String(e)})`,
     }));
     if (sent.error) {
       // The upload failed: take back the chapter that was added for it, so nothing is half saved.

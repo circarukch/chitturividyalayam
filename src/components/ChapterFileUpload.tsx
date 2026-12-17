@@ -30,8 +30,8 @@ export function ChapterFileUpload({
     if (bad || !(file instanceof File)) return setStatus({ error: bad ?? "Choose the file to upload." });
     setStatus({ busy: true });
     const title = String(fd.get("title") ?? "").trim() || chapterName || file.name;
-    const sent = await sendFile({ gradeId, chapterId, file, title }).catch(() => ({
-      error: "The file didn't upload. Check your connection and try again.",
+    const sent = await sendFile({ gradeId, chapterId, file, title }).catch((e) => ({
+      error: `The file didn't upload. Please try again. (Details: ${String(e)})`,
     }));
     if (sent.error) return setStatus({ error: sent.error });
     form.current?.reset();
