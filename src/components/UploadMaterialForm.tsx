@@ -1,9 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
-import { prepareChapter, saveMaterial, startUpload } from "@/app/actions/materials";
-import { supabaseKey, supabaseUrl } from "@/lib/supabase/config";
+import { prepareChapter, undoNewChapter } from "@/app/actions/materials";
+import { ACCEPT, checkFile, MAX_FILE_MB, sendFile } from "@/lib/send-material";
 
 const field =
   "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:bg-slate-100";
@@ -65,7 +64,9 @@ export function UploadMaterialForm({
   async function upload(fd: FormData) {
     if (!subjectId) return setStatus({ error: "Pick a subject first." });
     const file = fd.get("file");
-    if (!(file instanceof File) || !file.size) return setStatus({ error: "Choose the file to upload." });
+    // The file is checked first, so a chapter is never added for a file that can't be uploaded.
+    const bad = checkFile(file);
+    if (bad || !(file instanceof File)) return setStatus({ error: bad ?? "Choose the file to upload." });
     const str = (k: string) => String(fd.get(k) ?? "").trim();
     const newChapter = isNew
       ? { part: Number(str("part")) || null, number: Number(str("number")), title_en: str("title_en"), title_te: str("title_te") }
@@ -78,21 +79,25 @@ export function UploadMaterialForm({
     const prepared = await prepareChapter({ gradeId, subjectId, chapterId: existing?.id, newChapter });
     if ("error" in prepared) return setStatus({ error: prepared.error });
     const chapterId = prepared.chapterId;
-    const meta = { gradeId, chapterId, fileName: file.name, size: file.size };
-
-    const ticket = await startUpload(meta);
-    if ("error" in ticket) return setStatus({ error: ticket.error });
-    const storage = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } }).storage;
-    const { error } = await storage
-      .from("materials")
-      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type || "application/octet-stream" });
-    if (error) return setStatus({ error: "The file didn't upload. Check your connection and try again." });
 
     // Without a title, the file is named after its chapter.
     const chapterName = newChapter?.title_en ?? existing?.label.split(": ").slice(1).join(": ") ?? "";
     const title = str("title") || chapterName || file.name;
-    const saved = await saveMaterial({ ...meta, title, path: ticket.path });
-    if (saved.error) return setStatus({ error: saved.error });
+    const sent = await sendFile({ gradeId, chapterId, file, title }).catch(() => ({
+      error: "The file didn't upload. Check your connection and try again.",
+    }));
+    if (sent.error) {
+      // The upload failed: take back the chapter that was added for it, so nothing is half saved.
+      if (newChapter) {
+        const { undone } = await undoNewChapter(chapterId).catch(() => ({ undone: false }));
+        return setStatus({
+          error: undone
+            ? `${sent.error} Nothing was saved, so you can try again.`
+            : `${sent.error} The chapter was added without its file. Use "Upload a file" under the chapter to add it.`,
+        });
+      }
+      return setStatus({ error: sent.error });
+    }
 
     form.current?.reset();
     setMode("new");
@@ -102,7 +107,11 @@ export function UploadMaterialForm({
   }
 
   return (
-    <form ref={form} action={upload} className="space-y-7 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+    <form ref={form} onSubmit={(e) => {
+        // Handled here (not as a form action) so what was typed stays in the boxes if something goes wrong.
+        e.preventDefault();
+        void upload(new FormData(e.currentTarget));
+      }} className="space-y-7 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
       <Step n={1} title="Grade and subject">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
@@ -203,12 +212,12 @@ export function UploadMaterialForm({
           <Step n={3} title="File">
             <div className="grid gap-3">
               <label className="block">
-                <span className="mb-1 block text-sm font-medium">PDF, image, Word or PowerPoint, up to 50 MB</span>
+                <span className="mb-1 block text-sm font-medium">PDF, image, Word or PowerPoint, up to {MAX_FILE_MB} MB</span>
                 <input
                   name="file"
                   type="file"
                   required
-                  accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.ppt,.pptx,application/pdf,image/*"
+                  accept={ACCEPT}
                   className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-brand-light file:px-4 file:py-2 file:font-semibold file:text-brand-dark"
                 />
               </label>

@@ -5,6 +5,7 @@ import { deleteChapter, saveChapter } from "@/app/actions/curriculum";
 import { dangerBtn, Field, ghostBtn, input, Notice, primaryBtn } from "@/components/admin-ui";
 import { MaterialList } from "@/components/MaterialList";
 import { UploadMaterialForm } from "@/components/UploadMaterialForm";
+import { ChapterFileUpload } from "@/components/ChapterFileUpload";
 import { chapterNumberLabel } from "@/lib/chapter-label";
 import { getCurriculum, gradeLabel, type Chapter } from "@/lib/curriculum";
 import { MATERIAL_COLUMNS, type Material } from "@/lib/materials";
@@ -88,7 +89,9 @@ export async function SubjectChapters({
 
         <h2 className="mt-10 mb-3 text-lg font-semibold">Chapters and their files</h2>
         <ol className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
-          {subject.chapters.map((c) => (
+          {subject.chapters.map((c) => {
+            const files = materials.filter((m) => m.chapter_id === c.id);
+            return (
             <li key={c.id} className="p-4">
               <div className="flex flex-wrap items-start gap-3">
                 <span className="mr-auto min-w-0">
@@ -98,8 +101,17 @@ export async function SubjectChapters({
                 </span>
               </div>
               <div className="mt-3">
-                <MaterialList items={materials.filter((m) => m.chapter_id === c.id)} readOnly={readOnly} />
+                {!readOnly && !files.length ? (
+                  <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                    This chapter has no file yet. Students see the chapter, but there is nothing to open. Add its file below.
+                  </p>
+                ) : (
+                  <MaterialList items={files} readOnly={readOnly} />
+                )}
               </div>
+              {!readOnly && (
+                <ChapterFileUpload gradeId={subject.grade_id} chapterId={c.id} chapterName={c.title_en} open={!files.length} />
+              )}
               {!readOnly && (
               <details className="mt-3">
                 <summary className={`inline-block ${ghostBtn}`}>Edit chapter</summary>
@@ -115,7 +127,8 @@ export async function SubjectChapters({
               </details>
               )}
             </li>
-          ))}
+            );
+          })}
           {!subject.chapters.length && (
             <li className="p-4 text-slate-600">No chapters yet.{readOnly ? "" : " Use Upload a chapter above to add the first one."}</li>
           )}
@@ -125,6 +138,9 @@ export async function SubjectChapters({
         <details className="mt-8">
           <summary className={`inline-block ${ghostBtn}`}>Add a chapter without a file</summary>
           <form action={saveChapter} className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+            <p className="mb-3 text-sm text-slate-600">
+              Only the chapter name is saved here. You can add its file later with &quot;Upload a file&quot; under the chapter.
+            </p>
             <ChapterFields subjectId={subject.id} nextNumber={nextNumber} nextPart={last?.part} />
             <SubmitButton className={`mt-4 ${primaryBtn}`} pendingText="Adding…">Add chapter</SubmitButton>
           </form>
