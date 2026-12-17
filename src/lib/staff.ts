@@ -14,7 +14,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 /** What each role means, in a line, for the admin adding someone. */
 export const ROLE_HINTS: Record<StaffRole, string> = {
-  teacher: "A real teacher at the school (not an AI tutor). Their dashboard is being prepared.",
-  principal: "The school principal. Their dashboard is being prepared.",
+  teacher: "A real teacher at the school (not an AI tutor). Sees everything admins see, view only.",
+  principal: "The school principal. Sees everything admins see, view only.",
   admin: "Full control: approves students, adds staff, manages subjects and tutors.",
 };

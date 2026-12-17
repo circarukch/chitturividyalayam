@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { StaffDashboard } from "@/components/StaffDashboard";
+import { StudentSignups } from "@/dashboards/StudentSignups";
 
-export const metadata: Metadata = { title: "Principal dashboard" };
+export const metadata: Metadata = { title: "Student sign-ups · Principal" };
 
-export default function PrincipalPage() {
-  return <StaffDashboard role="principal" />;
+export default function Page({ searchParams }: PageProps<"/principal">) {
+  return <StudentSignups mode="principal" searchParams={searchParams} />;
 }

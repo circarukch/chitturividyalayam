@@ -1,11 +1,11 @@
 import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Notice } from "@/components/admin-ui";
 import { chapterNumberLabel } from "@/lib/chapter-label";
 import { getChapter } from "@/lib/curriculum";
-import { canLearn } from "@/lib/access";
+import { canListen, isStaffViewer } from "@/lib/access";
 import { showAdminTools } from "@/lib/view-as";
 import { fileIcon, fileSize, MATERIAL_COLUMNS, type Material } from "@/lib/materials";
 import { createClient, requireProfile } from "@/lib/supabase/server";
@@ -22,14 +22,17 @@ export async function generateMetadata({ params }: PageProps<"/learn/[subjectId]
 }
 
 export default async function ChapterPage({ params, searchParams }: PageProps<"/learn/[subjectId]/[chapterId]">) {
-  const me = await requireProfile(canLearn);
+  const me = await requireProfile(canListen);
   const admin = await showAdminTools(me);
   const p = await params;
   const { msg, tutor: tutorParam, lang: langParam, preview: previewParam } = await searchParams;
+  // The Principal and Teachers only listen, from "Listen to a lesson" on their Tutors tab.
+  const viewer = isStaffViewer(me);
+  if (viewer && (previewParam !== "1" || typeof tutorParam !== "string")) redirect(`/${me.role}/tutors`);
   const supabase = await createClient();
   // The tutor picked in "Choose your tutor and language" (or, for admins, from the Tutors tab).
   const pickedId = typeof tutorParam === "string" ? tutorParam : null;
-  const isPreview = me.role === "admin" && previewParam === "1";
+  const isPreview = (me.role === "admin" || viewer) && previewParam === "1";
   // Everything the page needs, asked for at the same time rather than one after another.
   const [found, { data }, picked, mine, { data: lessonRows }, jar, { data: progressRows }, { data: noteRows }] = await Promise.all([
     getChapter(p.chapterId),
@@ -70,7 +73,7 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
   const { subject, chapter } = found;
   const materials = data ?? [];
   // Students only get tutors that are switched on; admins can listen to any.
-  const tutor = picked && (picked.active || me.role === "admin") ? picked : null;
+  const tutor = picked && (picked.active || me.role === "admin" || viewer) ? picked : null;
   const startLang = isLang(langParam) ? langParam : undefined;
   const lastLang = jar.get(LANG_COOKIE)?.value;
   const saved = Object.fromEntries((lessonRows ?? []).map((l) => [l.lang, l.body]));
@@ -87,8 +90,8 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
   return (
     <>
       <main className="mx-auto max-w-3xl px-4 py-8">
-        <Link href={`/grade/${subject.grade_id}`} className="text-sm text-brand hover:underline">
-          ← All subjects and chapters
+        <Link href={viewer ? `/${me.role}/tutors` : `/grade/${subject.grade_id}`} className="text-sm text-brand hover:underline">
+          {viewer ? "← Back to the Tutors tab" : "← All subjects and chapters"}
         </Link>
         <p className="mt-3 text-sm text-slate-500">{subject.name_en}</p>
         <p className="text-sm font-semibold uppercase text-slate-500">
@@ -117,6 +120,8 @@ export default async function ChapterPage({ params, searchParams }: PageProps<"/
             backHref={here}
             initialLang={startLang}
             preview={isPreview}
+            previewHref={viewer ? `/${me.role}/tutors` : "/admin/tutors"}
+            listenOnly={viewer}
             progress={progress}
             studentName={me.name}
             units={units}

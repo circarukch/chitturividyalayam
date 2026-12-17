@@ -84,7 +84,7 @@ export function PrepareLessonsPicker({ grades, canRun }: { grades: PrepareGrade[
     });
 
   return (
-    <form action={prepareLessons} className="mt-4 space-y-4">
+    <form action={canRun ? prepareLessons : undefined} className="mt-4 space-y-4">
       {grades.length > 1 && (
         <label className="block text-sm">
           <span className="mr-2 font-semibold">Grade</span>

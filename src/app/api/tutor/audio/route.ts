@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { STEADY, speechUrl, voiceProblemForAdmin, type VoiceStyle } from "@/lib/tts";
 import { LAB_PASSAGE, LAB_VOICES, type LabSetting } from "@/lib/voice-lab";
 import { reportProblem } from "@/lib/tutor-status";
-import { getTutor, json, learner, savedLessonRow, setup } from "@/lib/tutor-server";
+import { getTutor, json, listener, savedLessonRow, setup } from "@/lib/tutor-server";
 import { isBreakLength } from "@/lib/lesson-breaks";
 import { ALL_VOICES, breakLine, isLang, lessonGreeting, tutorIntro, VOICE_SAMPLE, type Lang } from "@/lib/tutors";
 import { payer, type UsageContext } from "@/lib/usage/log";
@@ -20,11 +20,11 @@ export const maxDuration = 60;
  *   ?kind=intro&tutor=…&lang=te
  *   ?kind=greeting&tutor=…&lang=te[&back=1]   (hello to the signed-in student by name, before a lesson)
  *   ?kind=break&tutor=…&lang=te&secs=60   (the tutor announcing a short break between topics)
- *   ?kind=voice&voice=kavitha&lang=en   (admins, to try a voice)
- *   ?kind=lab&setting=steady&voice=kavitha&lang=te   (admins, to compare voice settings)
+ *   ?kind=voice&voice=kavitha&lang=en   (admins, Principal and Teachers, to try a voice)
+ *   ?kind=lab&setting=steady&voice=kavitha&lang=te   (admins, Principal and Teachers, to compare voice settings)
  */
 export async function GET(request: NextRequest) {
-  const me = await learner();
+  const me = await listener();
   if (!me) return json({ error: "login-required" }, 401);
   if (!setup.voice || !setup.storage) return json({ error: "not-configured" }, 503);
 
@@ -103,7 +103,7 @@ export async function GET(request: NextRequest) {
     }
     case "voice": {
       const v = q.get("voice") ?? "";
-      if (me.role !== "admin" || !ALL_VOICES.includes(v)) break;
+      if (me.role === "student" || !ALL_VOICES.includes(v)) break;
       text = VOICE_SAMPLE[speakLang];
       voice = v;
       path = `voices/${voice}-${VOICE_VERSION}/${speakLang}-${fingerprint(text)}.mp3`;
@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
     case "lab": {
       const setting = q.get("setting") as LabSetting;
       const v = q.get("voice") ?? "";
-      if (me.role !== "admin" || !(setting in LAB_VOICES) || !LAB_VOICES[setting][speakLang].includes(v)) break;
+      if (me.role === "student" || !(setting in LAB_VOICES) || !LAB_VOICES[setting][speakLang].includes(v)) break;
       text = LAB_PASSAGE[speakLang];
       voice = v;
       style = setting === "v4" ? { ...STEADY, model: "bulbul:v4-flash" } : STEADY;
