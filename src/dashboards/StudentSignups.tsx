@@ -34,32 +34,42 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
   const { me, base, readOnly } = await requireDashboard(mode);
   // In an admin's preview of the Principal's or a Teacher's dashboard, greet the person being previewed.
   const name = readOnly && me.role === "admin" ? ((await viewedFor(mode === "admin" ? "principal" : mode, me)).person?.name ?? null) : me.name;
-  const { tab, msg, q } = await searchParams;
+  const { tab, msg, q, grade: gradeParam } = await searchParams;
   const status: Status = tab === "approved" || tab === "rejected" ? tab : "pending";
   const query = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const search = searchKey(query);
 
   const supabase = await createClient();
+  const [grades, everyone] = await Promise.all([allGrades(), studentsByGrade(supabase)]);
+  // The grade filter: a grade's id, "none" for students who haven't chosen one, or nothing for every grade.
+  const grade = gradeParam === NO_GRADE || grades.some((g) => g.id === gradeParam) ? (gradeParam as string) : "";
+  // Words for the messages: "in Grade 8", "with no grade", or nothing for every grade.
+  const gradeLabel = grade === NO_GRADE ? "with no grade" : grade ? `in ${grades.find((g) => g.id === grade)?.name}` : "";
+  const inGrade = (g: string | null) => !grade || (grade === NO_GRADE ? !g : g === grade);
+  const counts = TABS.map((t) => everyone.filter((p) => p.status === t.status && inGrade(p.current_grade_id)).length);
+  const link = (to: { tab?: Status; grade?: string }) => {
+    const params = new URLSearchParams();
+    if (to.tab && to.tab !== "pending") params.set("tab", to.tab);
+    if (to.grade) params.set("grade", to.grade);
+    return params.size ? `${base}?${params}` : base;
+  };
+
   let list = supabase
     .from("profiles")
     .select(`id, email, status, created_at, decided_at, current_grade_id, ${DETAIL_COLUMNS}`)
     .eq("role", "student");
   // A search looks through every tab; otherwise show the chosen tab.
   if (!search) list = list.eq("status", status);
-  const [{ data: listed }, ...counts] = await Promise.all([
-    list
-      .order("created_at", { ascending: !search && status === "pending" })
-      .limit(search ? 5000 : 500)
-      .overrideTypes<Row[]>(),
-    ...TABS.map((t) =>
-      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("status", t.status),
-    ),
-  ]);
+  if (grade === NO_GRADE) list = list.is("current_grade_id", null);
+  else if (grade) list = list.eq("current_grade_id", grade);
+  const { data: listed } = await list
+    .order("created_at", { ascending: !search && status === "pending" })
+    .limit(search ? 5000 : 500)
+    .overrideTypes<Row[]>();
   const students = search ? (listed ?? []).filter((s) => matches(s, search)).slice(0, 100) : listed;
   const ids = (students ?? []).map((s) => s.id);
-  const [consents, grades, { data: reqRows }, { count: waitingRequests }] = await Promise.all([
+  const [consents, { data: reqRows }, { count: waitingRequests }] = await Promise.all([
     latestConsents(ids),
-    allGrades(),
     ids.length
       ? supabase.from("grade_requests").select(REQUEST_COLS).in("student_id", ids).eq("status", "approved").returns<GradeRequest[]>()
       : { data: [] as GradeRequest[] },
@@ -90,18 +100,36 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
             </Link>
           </p>
         )}
-        <AdminSearch key={query} query={query} tab={status} base={base} />
-        <nav className="mt-4 flex gap-2 overflow-x-auto" aria-label="Filter sign-ups">
+        <GradeSummary grades={grades} everyone={everyone} grade={grade} status={status} link={link} />
+        <AdminSearch key={query} query={query} tab={status} grade={grade} base={base} />
+        <nav className="mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Show one grade">
+          {[{ id: "", name: "All grades" }, ...grades, { id: NO_GRADE, name: "No grade" }]
+            .filter((g) => g.id !== NO_GRADE || everyone.some((p) => !p.current_grade_id))
+            .map((g) => (
+              <Link
+                key={g.id || "all"}
+                href={link({ tab: status, grade: g.id })}
+                aria-current={g.id === grade ? "page" : undefined}
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold ${
+                  g.id === grade ? "bg-slate-800 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"
+                }`}
+              >
+                {g.name}
+                <LinkPending />
+              </Link>
+            ))}
+        </nav>
+        <nav className="mt-3 flex gap-2 overflow-x-auto" aria-label="Filter sign-ups">
           {TABS.map((t, i) => (
             <Link
               key={t.status}
-              href={t.status === "pending" ? base : `${base}?tab=${t.status}`}
+              href={link({ tab: t.status, grade })}
               aria-current={!search && t.status === status ? "page" : undefined}
               className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${
                 !search && t.status === status ? "bg-brand text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"
               }`}
             >
-              {t.label} ({counts[i].count ?? 0})
+              {t.label} ({counts[i]})
               <LinkPending />
             </Link>
           ))}
@@ -110,8 +138,9 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
         {search && (
           <p className="mt-4 text-sm text-slate-600">
             {students?.length ?? 0} {students?.length === 1 ? "student matches" : "students match"}{" "}
-            <span className="font-semibold text-slate-900">&ldquo;{query}&rdquo;</span> across all tabs.{" "}
-            <Link href={status === "pending" ? base : `${base}?tab=${status}`} className="font-semibold text-brand hover:underline">
+            <span className="font-semibold text-slate-900">&ldquo;{query}&rdquo;</span> across all tabs
+            {gradeLabel ? ` ${gradeLabel}` : ""}.{" "}
+            <Link href={link({ tab: status, grade })} className="font-semibold text-brand hover:underline">
               Clear search
               <LinkPending />
             </Link>
@@ -122,8 +151,8 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
             {search
               ? "No student matches. Check the spelling, or try part of the name, email or number."
               : status === "pending"
-                ? "No one is waiting for approval."
-                : `No ${status} students.`}
+                ? `No one${gradeLabel ? ` ${gradeLabel}` : ""} is waiting for approval.`
+                : `No ${status} students${gradeLabel ? ` ${gradeLabel}` : ""}.`}
           </p>
         ) : (
           <ul className="mt-6 space-y-4">
@@ -134,6 +163,9 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
                     <span className="flex flex-wrap items-center gap-2 text-lg font-semibold">
                       {s.student_name ?? "Details not given yet"}
                       {search && !readOnly && <StatusBadge status={s.status} />}
+                    </span>
+                    <span className="block text-sm font-semibold text-slate-700">
+                      {gradeName.get(s.current_grade_id ?? "") ?? "Grade not chosen yet"}
                     </span>
                     <span className="block break-all text-sm text-slate-600">Signed up with {s.email}</span>
                     <span className="text-sm text-slate-500">
@@ -242,6 +274,105 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
         )}
       </main>
     </>
+  );
+}
+
+const NO_GRADE = "none";
+
+type Brief = { status: Status; current_grade_id: string | null };
+
+/** Every student's status and grade, for the totals. Read 1,000 at a time, the most the database hands over at once. */
+async function studentsByGrade(supabase: Awaited<ReturnType<typeof createClient>>): Promise<Brief[]> {
+  const all: Brief[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase
+      .from("profiles")
+      .select("status, current_grade_id")
+      .eq("role", "student")
+      .order("id")
+      .range(from, from + 999)
+      .overrideTypes<Brief[]>();
+    all.push(...(data ?? []));
+    if (!data || data.length < 1000) return all;
+  }
+}
+
+/** The "Students by grade" box: how many students each grade has, as Waiting, Approved and Rejected. */
+function GradeSummary({
+  grades,
+  everyone,
+  grade,
+  status,
+  link,
+}: {
+  grades: { id: string; name: string }[];
+  everyone: Brief[];
+  grade: string;
+  status: Status;
+  link: (to: { tab?: Status; grade?: string }) => string;
+}) {
+  const rows = [
+    ...grades.map((g) => ({ id: g.id, name: g.name, list: everyone.filter((p) => p.current_grade_id === g.id) })),
+    { id: NO_GRADE, name: "No grade", list: everyone.filter((p) => !p.current_grade_id) },
+  ].filter((r) => r.list.length > 0 || r.id !== NO_GRADE);
+  const count = (list: Brief[], s: Status) => list.filter((p) => p.status === s).length;
+  const cell = "py-2 pl-1 text-right tabular-nums sm:px-3";
+  return (
+    <section aria-labelledby="by-grade" className="mt-5 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5">
+      <h2 id="by-grade" className="text-lg font-semibold">Students by grade</h2>
+      <p className="mt-0.5 text-sm text-slate-600">Tap a grade to see only its students. Tap a number to see that list.</p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-[0.8125rem] sm:text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-xs text-slate-600 sm:text-sm">
+              <th scope="col" className="py-2 pr-1 text-left font-semibold sm:pr-2">Grade</th>
+              {TABS.map((t) => (
+                <th key={t.status} scope="col" className={`${cell} font-semibold`}>{t.label}</th>
+              ))}
+              <th scope="col" className={`${cell} font-semibold text-slate-900`}>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const on = r.id === grade;
+              return (
+                <tr key={r.id} className={`border-b border-slate-100 ${on ? "bg-slate-100" : ""}`}>
+                  <th scope="row" className="whitespace-nowrap py-2 pr-1 text-left font-semibold sm:pr-2">
+                    <Link href={link({ tab: status, grade: r.id })} aria-current={on ? "page" : undefined} className="text-brand hover:underline">
+                      {r.name}
+                    </Link>
+                  </th>
+                  {TABS.map((t) => {
+                    const n = count(r.list, t.status);
+                    return (
+                      <td key={t.status} className={cell}>
+                        {n ? (
+                          <Link href={link({ tab: t.status, grade: r.id })} className="text-brand hover:underline" aria-label={`${n} ${t.label.toLowerCase()} in ${r.name}`}>
+                            {n}
+                          </Link>
+                        ) : (
+                          <span className="text-slate-400">0</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                  <td className={`${cell} font-semibold`}>{r.list.length}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="font-semibold">
+              <th scope="row" className="py-2 pr-2 text-left">All</th>
+              {TABS.map((t) => (
+                <td key={t.status} className={cell}>{count(everyone, t.status)}</td>
+              ))}
+              <td className={cell}>{everyone.length}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
   );
 }
 
