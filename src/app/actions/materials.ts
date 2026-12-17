@@ -129,3 +129,23 @@ export async function deleteMaterial(formData: FormData) {
   if (data) await supabase.storage.from("materials").remove([data.file_path]);
   revalidatePath("/", "layout");
 }
+
+/**
+ * Undo for "Add chapter and upload": when the file can't be uploaded, the chapter that was just added for it is
+ * taken away again, so a chapter is never left saved without its file by mistake.
+ * Only ever removes a chapter that has no files and no lessons, and was added in the last 10 minutes.
+ */
+export async function undoNewChapter(chapterId: string): Promise<{ undone: boolean }> {
+  const me = await getProfile();
+  if (me?.role !== "admin" || !/^[0-9a-f-]{36}$/i.test(chapterId)) return { undone: false };
+  const supabase = await createClient();
+  const [{ count: files }, { count: lessons }] = await Promise.all([
+    supabase.from("materials").select("id", { count: "exact", head: true }).eq("chapter_id", chapterId),
+    supabase.from("lessons").select("chapter_id", { count: "exact", head: true }).eq("chapter_id", chapterId),
+  ]);
+  if (files !== 0 || lessons !== 0) return { undone: false };
+  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { data } = await supabase.from("chapters").delete().eq("id", chapterId).gte("created_at", since).select("id");
+  revalidatePath("/", "layout");
+  return { undone: !!data?.length };
+}

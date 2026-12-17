@@ -152,6 +152,8 @@ export async function Curriculum({ mode, searchParams }: { mode: DashMode; searc
             <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
               {subjects.map((s) => {
                 const n = counts.get(s.id) ?? 0;
+                const withFile = new Set((files ?? []).map((f) => f.chapter_id));
+                const noFile = s.chapters.filter((c) => !withFile.has(c.id)).length;
                 return (
                   <li key={s.id} className="p-4">
                     <div className="flex flex-wrap items-center gap-3">
@@ -163,6 +165,11 @@ export async function Curriculum({ mode, searchParams }: { mode: DashMode; searc
                           {s.book && `${s.book} · `}
                           {s.chapters.length} chapters · {n} file{n === 1 ? "" : "s"} · order {s.position}
                         </span>
+                        {!readOnly && noFile > 0 && (
+                          <span className="mt-1 block text-sm font-medium text-amber-800">
+                            {noFile} chapter{noFile === 1 ? " has" : "s have"} no file yet. Open Chapters &amp; files to add {noFile === 1 ? "it" : "them"}.
+                          </span>
+                        )}
                       </span>
                       <Link href={`${base}/curriculum/${s.id}`} className={primaryBtn}>Chapters & files</Link>
                     </div>
