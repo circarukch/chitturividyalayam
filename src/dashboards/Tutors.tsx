@@ -406,7 +406,6 @@ export async function Tutors({ mode, searchParams }: { mode: DashMode; searchPar
           readOnly={readOnly}
           base={base}
         />
-        {!readOnly && (
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="text-lg font-semibold">Listen to a lesson</h2>
           <p className="mb-3 text-sm text-slate-600">
@@ -418,7 +417,6 @@ export async function Tutors({ mode, searchParams }: { mode: DashMode; searchPar
             tutors={(data ?? []).map((t) => ({ id: t.id, name: t.name, avatar: t.avatar, active: t.active }))}
           />
         </section>
-        )}
 
         <h2 className="mt-10 text-lg font-semibold">{readOnly ? "The tutors" : "Your tutors"}</h2>
         <p className="text-sm text-slate-600">Students choose one of the tutors that are switched on.</p>
@@ -437,7 +435,7 @@ export async function Tutors({ mode, searchParams }: { mode: DashMode; searchPar
                     {!t.active && " · hidden from students"}
                   </span>
                 </span>
-                {voiceOn && !readOnly && (
+                {voiceOn && (
                   <span className="flex flex-wrap gap-2">
                     <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=en`} label="English" />
                     <PlayButton src={`/api/tutor/audio?kind=intro&tutor=${t.id}&lang=te`} label="Telugu" />
@@ -474,7 +472,7 @@ export async function Tutors({ mode, searchParams }: { mode: DashMode; searchPar
           {!tutors.length && <li className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">No tutors yet.{readOnly ? "" : " Add one below."}</li>}
         </ul>
 
-        {voiceOn && !readOnly && (
+        {voiceOn && (
           <section id="compare-voices" className="mt-10 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <h2 className="text-lg font-semibold">Compare voices</h2>
             <p className="mt-1 text-sm text-slate-600">
@@ -505,10 +503,10 @@ export async function Tutors({ mode, searchParams }: { mode: DashMode; searchPar
           </section>
         )}
 
-        {voiceOn && !readOnly && (
+        {voiceOn && (
           <section className="mt-10">
             <h2 className="text-lg font-semibold">Try the voices</h2>
-            <p className="mb-3 text-sm text-slate-600">Hear each voice before giving it to a tutor.</p>
+            <p className="mb-3 text-sm text-slate-600">{readOnly ? "Hear each voice the tutors can be given." : "Hear each voice before giving it to a tutor."}</p>
             {VOICES.map((g) => (
               <details key={g.group} className="mb-2 rounded-2xl border border-slate-200 bg-white p-4">
                 <summary className="cursor-pointer font-semibold">{g.group}</summary>

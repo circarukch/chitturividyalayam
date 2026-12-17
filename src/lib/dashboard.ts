@@ -19,8 +19,7 @@ export type Dash = {
   me: Profile;
 };
 
-/** A Principal or Teacher whose access is on: they may view the dashboard. */
-export const isStaffViewer = (p: Profile) => (p.role === "principal" || p.role === "teacher") && p.status === "approved";
+export { isStaffViewer } from "@/lib/access";
 
 /** For a dashboard page: checks who may open it (admins may open all three, to preview) and says how to show it. */
 export async function requireDashboard(mode: DashMode): Promise<Dash> {

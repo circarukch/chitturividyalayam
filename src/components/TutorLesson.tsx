@@ -129,6 +129,8 @@ export function TutorLesson({
   backHref,
   initialLang,
   preview,
+  previewHref = "/admin/tutors",
+  listenOnly = false,
   progress = {},
   studentName,
   units: savedUnits = {},
@@ -145,8 +147,12 @@ export function TutorLesson({
   backHref: string;
   /** Opens in this language (from a link), instead of the last one used. */
   initialLang?: Lang;
-  /** An admin listening from the Tutors tab. */
+  /** An admin (or the Principal or a Teacher) listening from the Tutors tab. */
   preview?: boolean;
+  /** Where "Pick another lesson or tutor" goes in a preview. */
+  previewHref?: string;
+  /** The Principal or a Teacher: listen only, with no questions, notes or saved progress. */
+  listenOnly?: boolean;
   chapterId: string;
   tutor: TutorCard;
   saved: Partial<Record<Lang, string>>;
@@ -382,6 +388,7 @@ export function TutorLesson({
 
   const saveProgress = useCallback(
     (beacon = false) => {
+      if (listenOnly) return;
       const s = snapshot.current();
       const { lang: l, fp: f } = live.current;
       if (!s || s.fp !== f) return;
@@ -392,7 +399,7 @@ export function TutorLesson({
       if (beacon && typeof navigator !== "undefined" && navigator.sendBeacon) navigator.sendBeacon("/api/tutor/progress", body);
       else fetch("/api/tutor/progress", { method: "POST", body, keepalive: true }).catch(() => {});
     },
-    [chapterId, tutor.id],
+    [chapterId, tutor.id, listenOnly],
   );
 
   // Save when the lesson pauses, moves to another part, stops for a question or ends; and every 15 seconds while it plays.
@@ -493,11 +500,11 @@ export function TutorLesson({
           {tutor.avatar}
         </span>
         <div className="mr-auto min-w-0">
-          <p className="text-sm text-white/80">{preview ? "Admin preview: AI tutor" : "Your AI tutor"}</p>
+          <p className="text-sm text-white/80">{preview ? (listenOnly ? "Listening: AI tutor" : "Admin preview: AI tutor") : "Your AI tutor"}</p>
           <p className="text-xl font-bold" lang={lang}>
             {name}
           </p>
-          <Link href={preview ? "/admin/tutors" : backHref} className="text-sm text-white/90 underline">
+          <Link href={preview ? previewHref : backHref} className="text-sm text-white/90 underline">
             {preview ? "Pick another lesson or tutor" : "Change tutor or language"}
           </Link>
         </div>
@@ -603,6 +610,7 @@ export function TutorLesson({
                       </option>
                     ))}
                   </select>
+                  {!listenOnly && (
                   <button
                     type="button"
                     aria-expanded={notesOpen}
@@ -611,6 +619,7 @@ export function TutorLesson({
                   >
                     {notesOpen ? "Hide notes" : "My notes"}
                   </button>
+                  )}
                   {lessonPlaying && speech.loading && (
                     <span role="status" className="ml-auto flex items-center gap-2 text-sm text-slate-500">
                       <Spinner className="size-4" />
@@ -732,7 +741,7 @@ export function TutorLesson({
           </>
         )}
 
-        {lesson && status !== "writing" && !notesOpen && (
+        {lesson && status !== "writing" && !notesOpen && !listenOnly && (
           <div className="mt-8 border-t border-slate-200 pt-6">
             <h2 className="text-lg font-semibold">My notes</h2>
             <p className="mb-3 text-sm text-slate-600">
@@ -743,7 +752,7 @@ export function TutorLesson({
           </div>
         )}
 
-        {lesson && status !== "writing" && (
+        {lesson && status !== "writing" && !listenOnly && (
           <div className="mt-8 border-t border-slate-200 pt-6">
             <h2 className="text-lg font-semibold">Ask {name} a question</h2>
             <ul className="mt-3 space-y-4">

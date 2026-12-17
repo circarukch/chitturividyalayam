@@ -28,7 +28,8 @@ export type UsageContext = {
 };
 
 /** Who caused a call, from the signed-in person's role. */
-export const payer = (me: { role: string } | null | undefined) => (me?.role === "admin" ? "admin" : "student") as "admin" | "student";
+/** Students pay as "student"; admins, the Principal and Teachers (school staff) as "admin". */
+export const payer = (me: { role: string } | null | undefined) => (me && me.role !== "student" ? "admin" : "student") as "admin" | "student";
 
 type Usage = {
   input_tokens?: number | null;

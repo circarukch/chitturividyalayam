@@ -1,5 +1,5 @@
 import "server-only";
-import { canLearn } from "@/lib/access";
+import { canLearn, canListen } from "@/lib/access";
 import { isAiConfigured, LESSON_TAG } from "@/lib/ai/client";
 import { CHAPTER_COLS, GRADE_COLS, gradeLabel, SUBJECT_COLS, type Chapter, type Grade, type Subject } from "@/lib/curriculum";
 import { createServiceClient, isServiceConfigured } from "@/lib/supabase/admin";
@@ -20,6 +20,12 @@ export const json = (body: unknown, status = 200) => Response.json(body, { statu
 export async function learner(): Promise<Profile | null> {
   const me = await getProfile();
   return me && canLearn(me) ? me : null;
+}
+
+/** Like learner(), and also the Principal and Teachers, who may play lessons and voices (but not ask, take notes or save progress). */
+export async function listener(): Promise<Profile | null> {
+  const me = await getProfile();
+  return me && canListen(me) ? me : null;
 }
 
 export async function activeTutors(): Promise<Tutor[]> {

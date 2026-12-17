@@ -3,7 +3,7 @@ import { LESSON_TAG } from "@/lib/ai/client";
 import { streamToResponse } from "@/lib/ai/stream-response";
 import { chapterMaterials } from "@/lib/material-text";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { chapterInfo, json, learner, savedLesson, tutorReady } from "@/lib/tutor-server";
+import { chapterInfo, json, listener, savedLesson, tutorReady } from "@/lib/tutor-server";
 import { isLang } from "@/lib/tutors";
 import { plansForChapter } from "@/lib/teaching-plans";
 import { payer } from "@/lib/usage/log";
@@ -16,7 +16,7 @@ const writing = new Map<string, Promise<void>>();
 
 /** The chapter's lesson: the saved one, or a new one streamed as it is written (then saved). */
 export async function POST(request: Request) {
-  const me = await learner();
+  const me = await listener();
   if (!me) return json({ error: "login-required" }, 401);
   const { chapterId, lang } = (await request.json().catch(() => ({}))) as { chapterId?: string; lang?: string };
   if (typeof chapterId !== "string" || !isLang(lang)) return json({ error: "bad-request" }, 400);
