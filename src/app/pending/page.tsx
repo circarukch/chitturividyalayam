@@ -7,6 +7,7 @@ import { ConsentEmailForm } from "@/components/ConsentEmailForm";
 import { hasConsent, latestConsents, relationLabel } from "@/lib/consent";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { greeting } from "@/lib/greeting";
+import { allGrades, gradeAccess } from "@/lib/grade-access";
 import { DETAIL_COLUMNS, formatMobile, hasDetails, type StudentDetails } from "@/lib/student-details";
 
 export const metadata: Metadata = { title: "Waiting for approval" };
@@ -15,13 +16,15 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
   const profile = await requireProfile((p) => p.role === "student" && p.status !== "approved");
   const { edit } = await searchParams;
   const supabase = await createClient();
-  const [{ data }, consents] = await Promise.all([
+  const [{ data }, consents, grades, access] = await Promise.all([
     supabase
       .from("profiles")
       .select(`${DETAIL_COLUMNS}, consent_email_sent_at`)
       .eq("id", profile.id)
       .single<StudentDetails & { consent_email_sent_at: string | null }>(),
     latestConsents([profile.id]),
+    allGrades(),
+    gradeAccess(profile.id),
   ]);
   const details: Partial<StudentDetails> = data ?? {};
   const rejected = profile.status === "rejected";
@@ -42,6 +45,8 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
         <p className="mt-1 break-all text-sm text-slate-500">{profile.email}</p>
         <StudentDetailsForm
           signUpEmail={profile.email}
+          grades={grades}
+          gradeId={access.currentId}
           editing={filled}
           idName={details.school_id_name ?? (details.school_id_path ? "ID card" : null)}
           initial={{
@@ -69,6 +74,7 @@ export default async function PendingPage({ searchParams }: PageProps<"/pending"
     ["Parent mobile", formatMobile(details.parent_mobile)],
     ["Parent email", details.parent_email],
     ["Current school", details.school_name],
+    ["Current grade", grades.find((g) => g.id === access.currentId)?.name ?? "Not chosen yet"],
   ];
 
   return (

@@ -8,6 +8,9 @@ import { redirect } from "next/navigation";
 import { PreviewOff } from "@/components/PreviewBanner";
 import { createClient, requireProfile } from "@/lib/supabase/server";
 import { viewedFor } from "@/lib/view-as";
+import { allGrades, gradeAccess } from "@/lib/grade-access";
+import { AskForAnotherGrade, PickCurrentGrade } from "@/components/GradeForms";
+import { Notice } from "@/components/admin-ui";
 import { DETAIL_COLUMNS, formatMobile, type StudentDetails } from "@/lib/student-details";
 
 export const metadata: Metadata = { title: "My profile" };
@@ -25,21 +28,26 @@ async function loginNote(email: string, accountEmail: string, myId: string): Pro
 }
 
 /** A student sees everything the school has about them. Changes go through the school. */
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
+  const { msg } = await searchParams;
   const viewer = await requireProfile((p) => (p.role === "student" && p.status === "approved") || p.role === "admin");
   // An admin sees the profile of the student they picked on View as.
   const { preview, person } = await viewedFor("student", viewer);
   if (preview && !person) redirect(`/admin/view-as?msg=${encodeURIComponent("Choose a particular student to see their profile.")}`);
   const me = preview ? person! : viewer;
   const supabase = await createClient();
-  const [{ data }, consents] = await Promise.all([
+  const [{ data }, consents, access, grades] = await Promise.all([
     supabase
       .from("profiles")
       .select(`${DETAIL_COLUMNS}, created_at, decided_at, consent_email_sent_at`)
       .eq("id", me.id)
       .single<StudentDetails & { created_at: string; decided_at: string | null; consent_email_sent_at: string | null }>(),
     latestConsents([me.id]),
+    gradeAccess(me.id),
+    allGrades(),
   ]);
+  const gradeName = (id: string | null) => grades.find((g) => g.id === id)?.name;
+  const extraGrades = access.open.filter((id) => id !== access.currentId).map(gradeName).filter(Boolean);
   const d: Partial<NonNullable<typeof data>> = data ?? {};
   const consent = consents.get(me.id);
   const consented = hasConsent(consent);
@@ -67,6 +75,8 @@ export default async function ProfilePage() {
         ["Name", d.student_name ?? "Not given"],
         ["Email", d.student_email ? emailRow(d.student_email, studentNote) : preview ? "None yet (the student can add one here)" : <AddStudentEmail key="add" />],
         ["Current school", d.school_name ?? "Not given"],
+        ["Current grade", gradeName(access.currentId) ?? "Not chosen yet"],
+        ...(extraGrades.length ? ([["Extra grades from the school", extraGrades.join(", ")]] as [string, React.ReactNode][]) : []),
         [
           "School ID card",
           d.school_id_path ? (
@@ -115,6 +125,8 @@ export default async function ProfilePage() {
       </Link>
       <h1 className="mt-3 text-2xl font-bold sm:text-3xl">My profile</h1>
       <p lang="te" className="mt-1 text-slate-600">నా వివరాలు</p>
+      <Notice msg={msg} />
+      {!access.currentId && <PickCurrentGrade grades={grades} back="/profile" preview={preview} />}
 
       {sections.map((s) => (
         <section key={s.title} className="mt-6">
@@ -129,6 +141,8 @@ export default async function ProfilePage() {
           </dl>
         </section>
       ))}
+
+      {access.currentId && <AskForAnotherGrade grades={grades} access={access} back="/profile" preview={preview} />}
 
       {!consented && (
         <section className="mt-6 rounded-2xl border border-orange-200 bg-orange-50 p-4">

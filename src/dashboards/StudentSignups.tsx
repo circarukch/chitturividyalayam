@@ -11,6 +11,7 @@ import { createClient, type Status } from "@/lib/supabase/server";
 import { requireDashboard, type DashMode, type SearchParams } from "@/lib/dashboard";
 import { viewedFor } from "@/lib/view-as";
 import { greeting } from "@/lib/greeting";
+import { allGrades, REQUEST_COLS, type GradeRequest } from "@/lib/grade-access";
 import { DETAIL_COLUMNS, formatMobile, hasDetails, isPdf, type StudentDetails } from "@/lib/student-details";
 
 const TABS: { status: Status; label: string }[] = [
@@ -19,7 +20,14 @@ const TABS: { status: Status; label: string }[] = [
   { status: "rejected", label: "Rejected" },
 ];
 
-type Row = StudentDetails & { id: string; email: string; status: Status; created_at: string; decided_at: string | null };
+type Row = StudentDetails & {
+  id: string;
+  email: string;
+  status: Status;
+  created_at: string;
+  decided_at: string | null;
+  current_grade_id: string | null;
+};
 
 /** Student sign-ups: the first tab of the admin dashboard, and of the Principal's and Teachers' view-only dashboards. */
 export async function StudentSignups({ mode, searchParams }: { mode: DashMode; searchParams: SearchParams }) {
@@ -34,7 +42,7 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
   const supabase = await createClient();
   let list = supabase
     .from("profiles")
-    .select(`id, email, status, created_at, decided_at, ${DETAIL_COLUMNS}`)
+    .select(`id, email, status, created_at, decided_at, current_grade_id, ${DETAIL_COLUMNS}`)
     .eq("role", "student");
   // A search looks through every tab; otherwise show the chosen tab.
   if (!search) list = list.eq("status", status);
@@ -48,7 +56,22 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
     ),
   ]);
   const students = search ? (listed ?? []).filter((s) => matches(s, search)).slice(0, 100) : listed;
-  const consents = await latestConsents((students ?? []).map((s) => s.id));
+  const ids = (students ?? []).map((s) => s.id);
+  const [consents, grades, { data: reqRows }, { count: waitingRequests }] = await Promise.all([
+    latestConsents(ids),
+    allGrades(),
+    ids.length
+      ? supabase.from("grade_requests").select(REQUEST_COLS).in("student_id", ids).eq("status", "approved").returns<GradeRequest[]>()
+      : { data: [] as GradeRequest[] },
+    supabase.from("grade_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+  ]);
+  const gradeName = new Map(grades.map((g) => [g.id, g.name]));
+  const extraGrades = (s: Row) =>
+    (reqRows ?? [])
+      .filter((r) => r.student_id === s.id && r.grade_id !== s.current_grade_id)
+      .map((r) => gradeName.get(r.grade_id))
+      .filter(Boolean)
+      .join(", ");
   const dateFmt = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
   return (
@@ -57,6 +80,16 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
         <p data-testid="greeting" className="text-xl font-semibold text-brand-dark sm:text-2xl">{greeting(name)}</p>
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Student sign-ups</h1>
         <Notice msg={msg} />
+        {(waitingRequests ?? 0) > 0 && (
+          <p className="mt-4 rounded-xl bg-orange-50 p-3 text-sm text-orange-900">
+            <strong>
+              {waitingRequests} {waitingRequests === 1 ? "student is" : "students are"} asking to study another grade.
+            </strong>{" "}
+            <Link href={`${base}/grade-requests`} className="font-semibold text-brand underline">
+              {readOnly ? "See the grade requests" : "Decide on the Grade requests tab"}
+            </Link>
+          </p>
+        )}
         <AdminSearch key={query} query={query} tab={status} base={base} />
         <nav className="mt-4 flex gap-2 overflow-x-auto" aria-label="Filter sign-ups">
           {TABS.map((t, i) => (
@@ -132,6 +165,8 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
                         ["Parent mobile", formatMobile(s.parent_mobile)],
                         ["Parent email", s.parent_email ?? "—"],
                         ["Current school", s.school_name],
+                        ["Current grade", gradeName.get(s.current_grade_id ?? "") ?? "Not chosen yet"],
+                        ...(extraGrades(s) ? [["Extra grades", extraGrades(s)]] : []),
                       ].map(([k, v]) => (
                         <div key={k}>
                           <dt className="text-slate-500">{k}</dt>
@@ -188,6 +223,8 @@ export async function StudentSignups({ mode, searchParams }: { mode: DashMode; s
                     <AdminDetailsEditor
                       key={s.details_updated_at ?? s.id}
                       id={s.id}
+                      grades={grades}
+                      gradeId={s.current_grade_id}
                       values={{
                         student_name: s.student_name ?? "",
                         student_email: s.student_email ?? "",

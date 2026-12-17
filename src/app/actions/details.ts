@@ -60,6 +60,12 @@ export async function saveMyDetails(input: Record<string, string>): Promise<{ er
     if (/Approved/.test(error.message)) return { error: "Your sign-up is already approved. Ask an admin to change your details." };
     return { error: "Couldn't save your details. Please try again." };
   }
+  // The current grade (students pick it while signing up; after approval only the school changes it).
+  const grade = String(input.current_grade_id ?? "");
+  if (/^[0-9a-f-]{36}$/i.test(grade)) {
+    const { error: gradeError } = await supabase.rpc("set_my_grade", { p_grade: grade });
+    if (gradeError) console.error("set_my_grade failed", gradeError.message);
+  }
   // The old ID card isn't needed once a new one replaces it.
   if (oldPath) await supabase.storage.from(BUCKET).remove([oldPath]);
 
@@ -97,6 +103,7 @@ export async function adminEditDetails(_prev: AdminEditState, formData: FormData
   const checked = checkDetails(formData);
   if ("error" in checked) return checked;
   const id = String(formData.get("id"));
+  const grade = String(formData.get("current_grade_id") ?? "");
   const supabase = await createClient();
   const { data: student } = await supabase.from("profiles").select("email").eq("id", id).maybeSingle<{ email: string }>();
   if (!student) return { error: "Couldn't find this student." };
@@ -107,7 +114,11 @@ export async function adminEditDetails(_prev: AdminEditState, formData: FormData
     return { error: "This student email is already used by another account." };
   const { data, error } = await supabase
     .from("profiles")
-    .update({ ...values, details_updated_at: new Date().toISOString() })
+    .update({
+      ...values,
+      ...(/^[0-9a-f-]{36}$/i.test(grade) ? { current_grade_id: grade } : {}),
+      details_updated_at: new Date().toISOString(),
+    })
     .eq("id", id)
     .eq("role", "student")
     .select("id");
